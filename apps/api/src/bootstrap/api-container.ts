@@ -10,9 +10,11 @@ import {
   type DependencyContainer,
   type IClock,
   type IMailer,
+  type IPaymentGateway,
   type Logger,
 } from '@app/core';
 import type { PrismaClient } from '@app/database';
+import { NowPaymentsGateway } from '@app/payment-gateway';
 import type { Redis } from 'ioredis';
 import type { ApiConfig } from '../config/api-env.js';
 import type { IHealthCheck } from '../modules/health/health-check.js';
@@ -28,6 +30,8 @@ export interface ApiContainerDeps {
   redis?: Redis;
   /** Defaults to `LogMailer` until a real email provider is chosen. */
   mailer?: IMailer;
+  /** Defaults to NOWPayments when its keys are set; otherwise billing is unavailable. */
+  paymentGateway?: IPaymentGateway;
   /** Overrides the default database/redis checks (tests). */
   healthChecks?: IHealthCheck[];
 }
@@ -48,6 +52,8 @@ export class ApiContainer {
       TOKENS.Mailer,
       deps.mailer ?? new LogMailer(logger, { logBodies: !config.isProduction }),
     );
+    const gateway = deps.paymentGateway ?? ApiContainer.nowPayments(config, logger);
+    if (gateway !== undefined) container.registerInstance(TOKENS.PaymentGateway, gateway);
     container.registerInstance(SecretBox, new SecretBox(config.get('ENCRYPTION_KEY')));
     container.registerInstance('APP_VERSION', config.get('APP_VERSION'));
     container.registerInstance(ApiDocs, new ApiDocs(config.get('APP_VERSION')));
@@ -57,6 +63,17 @@ export class ApiContainer {
     const checks = deps.healthChecks ?? ApiContainer.defaultChecks(deps);
     for (const check of checks) container.registerInstance(API_TOKENS.HealthChecks, check);
     return container;
+  }
+
+  private static nowPayments(config: ApiConfig, logger: Logger): IPaymentGateway | undefined {
+    const apiKey = config.get('NOWPAYMENTS_API_KEY');
+    const ipnSecret = config.get('NOWPAYMENTS_IPN_SECRET');
+    if (apiKey === undefined || ipnSecret === undefined) return undefined;
+    return new NowPaymentsGateway(logger, {
+      apiKey,
+      ipnSecret,
+      sandbox: config.get('NOWPAYMENTS_SANDBOX'),
+    });
   }
 
   private static defaultChecks(deps: ApiContainerDeps): IHealthCheck[] {

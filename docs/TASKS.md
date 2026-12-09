@@ -17,6 +17,39 @@ Template:
 
 ---
 
+## 2026-12-09 · F-015 · Billing and subscriptions
+- Status: DONE
+- What changed: new package `@app/billing` (shared by API and worker):
+  `SubscriptionLifecycle` (pure: period extension, ACTIVE→GRACE→EXPIRED,
+  entitlements; GRACE keeps signals, stops auto trading), `InvoiceIssuer`
+  (DB row first, `orderId` = invoice id, then the gateway; FAILED on error),
+  `PaymentProcessor` (records each IPN once in `payment_webhooks`, PAID is
+  final, only REFUNDED may follow, a late PAID still activates),
+  `SubscriptionSweeper` (transitions + one renewal invoice per subscription,
+  emails the link), repositories. API `billing` module: `POST /billing/checkout`,
+  `GET /billing/invoices`, `GET /billing/subscription`,
+  `POST /billing/webhooks/nowpayments` (raw body + signature), admin
+  `POST /billing/admin/invoices/:id/mark-paid`. Worker `BillingWorker` on the
+  `billing` queue, scheduled every `BILLING_SWEEP_INTERVAL_MS` when
+  `DATABASE_URL` is set.
+- Tests: 14 domain tests (paid, partial, expired + late payment, duplicate,
+  unknown order, manual, renewal, grace, expiry), 7 API tests (503 without
+  keys, checkout + re-use, 404, consent required, forged/tampered signature
+  401, activation, duplicate IPN, 409 plan change, renewal invoice, admin
+  mark-paid), 5 worker tests.
+- Decisions: billing domain lives in a package so the worker reuses it.
+  Grace days and renewal reminder days come from the `BILLING` app setting
+  (defaults 3 and 2); `BillingPolicyRepository` reads it directly because the
+  worker has no `SettingsService`. Changing plan while subscribed returns 409
+  until proration is specified. Webhook answers 200 for duplicates and unknown
+  orders so the provider stops retrying. `pnpm test` now runs packages one
+  at a time (`--concurrency=1`): integration suites share one test database
+  and the seed test counts rows. Core `Config.load` treats `KEY=` (empty) as
+  unset, so the blank keys in `.env.example` no longer break startup.
+- Follow-ups / open questions: NOWPayments sandbox keys from the owner;
+  plan upgrade/downgrade rules; email provider (SPEC §7 Q8) for renewal mails.
+- PR / commit: F-015 PR
+
 ## 2026-12-09 · F-014 · Payment gateway (NOWPayments)
 - Status: DONE
 - What changed: core `IPaymentGateway` (`createInvoice`, `parseNotification`),

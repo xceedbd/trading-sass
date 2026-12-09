@@ -27,7 +27,9 @@ export class Config<TValues extends Record<string, unknown>> {
     schema: S,
     env: Record<string, string | undefined> = process.env,
   ): Config<z.output<S>> {
-    const result = schema.safeParse(env);
+    // `KEY=` in a .env file means "not set", so optional values fall back to their defaults.
+    const present = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
+    const result = schema.safeParse(present);
     if (!result.success) {
       const issues: ValidationIssue[] = result.error.issues.map((issue) => ({
         path: issue.path.join('.'),

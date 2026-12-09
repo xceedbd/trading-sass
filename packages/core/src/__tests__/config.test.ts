@@ -17,6 +17,21 @@ describe('Config', () => {
     expect(config.isProduction).toBe(false);
   });
 
+  it('treats empty values (KEY= in .env) as unset', () => {
+    const optional = schema.extend({ OPTIONAL_KEY: z.string().min(1).optional() });
+    const config = Config.load(optional, {
+      API_PORT: '4000',
+      JWT_ACCESS_SECRET: 'x'.repeat(16),
+      OPTIONAL_KEY: '',
+      LOG_LEVEL: '',
+    });
+    expect(config.get('OPTIONAL_KEY')).toBeUndefined();
+    expect(config.get('LOG_LEVEL')).toBe('info');
+    expect(() => Config.load(schema, { API_PORT: '4000', JWT_ACCESS_SECRET: '' })).toThrow(
+      ConfigError,
+    );
+  });
+
   it('is read-only', () => {
     const config = Config.load(schema, { API_PORT: '1', JWT_ACCESS_SECRET: 'x'.repeat(16) });
     expect(Object.isFrozen(config.all)).toBe(true);

@@ -10,6 +10,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import type { IncomingMessage } from 'node:http';
 import type { Redis } from 'ioredis';
 import { pinoHttp } from 'pino-http';
 import { API_TOKENS } from './bootstrap/tokens.js';
@@ -20,6 +21,11 @@ import { RequestIdMiddleware } from './http/request-id.js';
 import { ApiDocs } from './openapi/openapi-registry.js';
 
 export const API_PREFIX = '/api/v1';
+
+/** Request with the unparsed JSON body (for webhook signature checks). */
+export interface RawBodyRequest extends IncomingMessage {
+  rawBody?: string;
+}
 
 /** Builds the Express app: security, logging, rate limit, modules under /api/v1, errors. */
 export class AppFactory {
@@ -53,7 +59,15 @@ export class AppFactory {
         exposedHeaders: [RequestIdMiddleware.header],
       }),
     );
-    app.use(express.json({ limit: '1mb' }));
+    app.use(
+      express.json({
+        limit: '1mb',
+        // Webhook signatures are checked against the exact bytes received.
+        verify: (req, _res, buf) => {
+          (req as RawBodyRequest).rawBody = buf.toString('utf8');
+        },
+      }),
+    );
     app.use(cookieParser());
     app.use(
       API_PREFIX,

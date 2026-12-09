@@ -1,0 +1,29 @@
+{
+  "name": "@app/billing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Billing domain shared by api and worker: invoices, payment processing, subscription lifecycle.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --no-file-parallelism",
+    "clean": "rm -rf dist .turbo coverage"
+  },
+  "dependencies": {
+    "@app/core": "workspace:*",
+    "@app/database": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
