@@ -7,6 +7,7 @@ import {
   ExplanationWorker,
   type ISignalExplanationHandler,
 } from './explanation/explanation.worker.js';
+import { SignalDispatchWorker, type ISignalDispatch } from './dispatch/dispatch.worker.js';
 import {
   NotificationsWorker,
   type INotificationDelivery,
@@ -35,6 +36,8 @@ export interface WorkerDeps {
   explanations?: ISignalExplanationHandler;
   /** Present when DATABASE_URL is set. */
   notifications?: INotificationDelivery;
+  /** Present when DATABASE_URL is set. */
+  dispatch?: ISignalDispatch;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -61,4 +64,5 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
   ...(deps.notifications === undefined
     ? []
     : [new NotificationsWorker(deps.logger, deps.notifications)]),
+  ...(deps.dispatch === undefined ? [] : [new SignalDispatchWorker(deps.logger, deps.dispatch)]),
 ];

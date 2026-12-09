@@ -17,6 +17,31 @@ Template:
 
 ---
 
+## 2026-12-09 · F-032 · Signal dispatcher (live + alerts to entitled users)
+- Status: DONE
+- What changed: core `DISPATCH_SIGNAL_JOB` / `dispatchJobId`,
+  `LIVE_EVENTS_CHANNEL`, `liveMessageSchema`, `ILivePublisher`; shared
+  `LIVE_EVENTS`, `SignalAlertDto`; worker `jobs/dispatch` (repository,
+  `SignalAlert` formatting, `SignalDispatcher`, `SignalDispatchWorker`,
+  `DispatchScheduler`, `SignalListeners`, `RedisLivePublisher`, wiring);
+  API `src/live` (`LiveGateway` on Socket.IO 4.8, `RedisLiveSubscriber`)
+  started in `server.ts`.
+- Tests: worker 6 (alert text with symbol digits, fan-out, skips, queue +
+  listeners, MySQL: only the user with an active plan + that pair + that
+  style gets the alert and live event, retry stores no second alert); API 3
+  (socket refused without/with bad token, event reaches only listed user on
+  all tabs, subscriber ignores other channels and bad messages).
+- Decisions: dispatch runs right after the signal is stored, not after the
+  AI explanation (time sensitive). The worker decides recipients; the API
+  only relays. Plain Redis pub/sub instead of the Socket.IO Redis adapter
+  (one channel, every API instance relays to its own sockets). Socket auth
+  is checked at connect; clients reconnect with a fresh token. A retried
+  dispatch job may re-send the live event (clients dedupe by signal id);
+  stored alerts are not repeated.
+- Follow-ups: F-033 web consumes `signal.created`; F-037 adds auto-trade
+  enqueue to the dispatcher.
+- PR / commit: see PR "F-032: Signal dispatcher"
+
 ## 2026-12-09 · F-031b · Web alert settings + browser push
 - Status: DONE
 - What changed: web `/settings/alerts` (preferences form, Telegram card,

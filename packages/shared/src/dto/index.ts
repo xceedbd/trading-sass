@@ -8,3 +8,4 @@ export * from './trading.js';
 export * from './backtests.js';
 export * from './user-symbols.js';
 export * from './notifications.js';
+export * from './signals.js';

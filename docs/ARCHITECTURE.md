@@ -214,6 +214,22 @@ or AI vendor = **one new class**, no changes to services.
   `PushSubscription` JSON. The service worker shows `{ title, body, url }`
   and only opens same-origin URLs on click.
 
+### Signal dispatch + live events (worker `signal-dispatch` queue, F-032)
+
+- `AnalysisService` tells `SignalListeners` about each new signal:
+  `DispatchScheduler` (job `dispatch:<signalId>`) and, with an API key,
+  `ExplanationScheduler`. Dispatch does not wait for the AI text.
+- `SignalDispatcher` skips closed/expired signals, asks
+  `EntitlementService.entitledUsers(symbolId, style)`, calls
+  `Notifier.notify` (type SIGNAL_NEW, once per user and signal, so retries
+  don't repeat alerts) and publishes one `LiveMessage` `{ event, userIds,
+  payload: SignalAlertDto }` on Redis channel `live:events`.
+- API: `LiveGateway` (Socket.IO, path `/api/v1/live`) checks the access
+  token from `auth.token` at connect and puts the socket in room
+  `user:<id>`; `RedisLiveSubscriber` relays `live:events` to those rooms.
+  Every API instance subscribes, so it scales without a Socket.IO adapter.
+  Event names live in `LIVE_EVENTS` (`@app/shared`).
+
 ### AI explanations (`packages/llm`, worker `explanation` queue, F-029)
 
 - The rule engine decides; the LLM only explains. When `AnalysisService`
