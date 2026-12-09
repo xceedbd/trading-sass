@@ -2,8 +2,41 @@
   "name": "@app/database",
   "version": "0.0.0",
   "private": true,
-  "description": "Prisma schema, client, migrations and seed (client and scripts added in F-004).",
+  "description": "Prisma schema, client, migrations and seed (MySQL 8).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "prisma"
+  ],
   "scripts": {
-    "clean": "rm -rf dist .turbo"
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "test": "prisma generate && vitest run",
+    "migrate": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:reset": "prisma migrate reset --force",
+    "seed": "prisma db seed",
+    "studio": "prisma studio",
+    "clean": "rm -rf dist .turbo src/generated"
+  },
+  "dependencies": {
+    "@app/core": "workspace:*",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "argon2": "^0.45.2",
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15"
   }
 }
