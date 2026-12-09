@@ -1,0 +1,81 @@
+import {
+  BaseService,
+  ConflictError,
+  inject,
+  injectable,
+  NotFoundError,
+  TOKENS,
+  type Logger,
+} from '@app/core';
+import { Prisma, type Plan } from '@app/database';
+import type { PlanDto, PlanUpdateDto, PlanUpsertDto } from '@app/shared';
+import { PlanMapper } from './plan.mapper.js';
+import { PlansRepository } from './plans.repository.js';
+
+/**
+ * Subscription plans. Prices and limits are edited by admins (owner rule:
+ * keep prices configurable). Plans are never deleted, only deactivated, so
+ * old subscriptions and invoices keep pointing at them.
+ */
+@injectable()
+export class PlansService extends BaseService {
+  constructor(
+    @inject(TOKENS.Logger) logger: Logger,
+    private readonly plans: PlansRepository,
+  ) {
+    super(logger);
+  }
+
+  async listActive(): Promise<PlanDto[]> {
+    return (await this.plans.list(false)).map((p) => PlanMapper.toDto(p));
+  }
+
+  async listAll(): Promise<PlanDto[]> {
+    return (await this.plans.list(true)).map((p) => PlanMapper.toDto(p));
+  }
+
+  /** Active plan by code (checkout uses this). */
+  async getActiveByCode(code: string): Promise<Plan> {
+    const plan = await this.plans.findByCode(code.toUpperCase());
+    if (plan === null || !plan.isActive) throw new NotFoundError('Plan', code);
+    return plan;
+  }
+
+  async create(dto: PlanUpsertDto, actorId: string): Promise<PlanDto> {
+    if ((await this.plans.findByCode(dto.code)) !== null) {
+      throw new ConflictError(`Plan ${dto.code} already exists`);
+    }
+    const plan = await this.plans.create({
+      ...dto,
+      description: dto.description ?? null,
+      priceUsd: new Prisma.Decimal(dto.priceUsd),
+    });
+    this.logger.info({ actorId, planId: plan.id, code: plan.code }, 'plan created');
+    return PlanMapper.toDto(plan);
+  }
+
+  async update(id: string, dto: PlanUpdateDto, actorId: string): Promise<PlanDto> {
+    const before = await this.plans.findByIdOrThrow(id);
+    const data: Prisma.PlanUpdateInput = {};
+    for (const [key, value] of Object.entries(dto)) {
+      if (value === undefined) continue;
+      Object.assign(data, {
+        [key]: key === 'priceUsd' ? new Prisma.Decimal(String(value)) : value,
+      });
+    }
+    const plan = await this.plans.update(id, data);
+    this.logger.info(
+      { actorId, planId: id, changed: Object.keys(dto), oldPrice: before.priceUsd.toFixed(2) },
+      'plan updated',
+    );
+    return PlanMapper.toDto(plan);
+  }
+
+  /** Hides the plan from new customers; existing subscriptions are untouched. */
+  async deactivate(id: string, actorId: string): Promise<PlanDto> {
+    await this.plans.findByIdOrThrow(id);
+    const plan = await this.plans.update(id, { isActive: false });
+    this.logger.info({ actorId, planId: id }, 'plan deactivated');
+    return PlanMapper.toDto(plan);
+  }
+}

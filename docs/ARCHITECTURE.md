@@ -129,7 +129,7 @@ export class SignalService extends BaseService {
 | `users` | `UserService`, `UserRepository` | profile, country (`UserRepository` lives in `auth` until this module exists) |
 | `settings` | `SettingsService`, `SettingsRepository` | typed access to admin-editable `app_settings` (blocked countries, legal versions, kill switch); bad values fall back to defaults |
 | `consents` | `ConsentsService`, `EligibilityService` | versioned ToS/Risk/Privacy consents (current versions in `LEGAL_VERSIONS`); `EligibilityService.assertCanSubscribe` = country not blocked + current consents (FR-4) |
-| `plans` | `PlanService` | tiers & prices editable in admin (`maxSymbols`, `maxBrokerAccounts`, `priceUsd`) |
+| `plans` | `PlansService`, `PlansRepository`, `PlanMapper` | tiers & prices editable by admins (`PATCH /plans/:id`); deactivate instead of delete; `getActiveByCode` for checkout |
 | `subscriptions` | `SubscriptionService`, `EntitlementService` | active? which symbols? trial? |
 | `billing` | `BillingService`, `IPaymentGateway` → `NowPaymentsGateway`, `WebhookVerifier` | invoices, IPN, ledger |
 | `broker-accounts` | `BrokerAccountService`, `IBrokerGateway` | connect/disconnect, status, balance |
