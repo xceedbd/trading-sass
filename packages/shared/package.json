@@ -20,5 +20,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo coverage"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

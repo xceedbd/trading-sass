@@ -16,7 +16,7 @@
     "db:reset": "pnpm --filter @app/database migrate:reset",
     "db:seed": "pnpm --filter @app/database seed",
     "db:studio": "pnpm --filter @app/database studio",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "turbo run build --filter='./packages/*' --output-logs=errors-only && eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

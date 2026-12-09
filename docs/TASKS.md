@@ -17,6 +17,27 @@ Template:
 
 ---
 
+## 2026-12-09 · F-005 · Shared package (`packages/shared`)
+- Status: DONE
+- What changed: `@app/shared` (browser-safe, only depends on zod):
+  enums mirroring Prisma, `TIMEFRAME_MINUTES`, `TIMEFRAME_GROUPS`,
+  `STYLE_TIMEFRAMES` (owner mapping), `SIGNAL_RULES`, `TRADE_MANAGEMENT`,
+  `RISK_LIMITS`, `ERROR_CODES`, API envelope types (`ApiSuccess`,
+  `ApiErrorBody`, `Paginated`...; `@app/core` now re-exports these instead of
+  its own copy), zod DTOs: common (id, email, password, `decimalString`,
+  country, pagination), auth (register with required consents, login +
+  TOTP, verify, forgot/reset), trading (risk settings with bounds, symbol
+  selection, broker connect, signal list query, manual trade with SL/TP side
+  check + idempotency key), plans (admin upsert, checkout).
+- Tests: 27 in shared (DTOs, constants, browser-safety scan) + 17 enum
+  parity tests in `@app/database` (moved there to avoid a
+  shared → database → core → shared cycle). All checks green.
+- Decisions: decimals cross the API as strings (`decimalString`) to honour
+  the no-floats rule. Root `pnpm lint` now builds `packages/*` first (turbo,
+  cached) because type-aware ESLint needs the built `.d.ts` of workspace deps.
+- Follow-ups / open questions: none. Next: F-006 API skeleton.
+- PR / commit: F-005 PR
+
 ## 2026-12-09 · F-004 · Database package (`packages/database`)
 - Status: DONE
 - What changed: Prisma **7.10** setup: `prisma.config.ts` (URLs + seed; loads
