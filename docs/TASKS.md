@@ -17,6 +17,36 @@ Template:
 
 ---
 
+## 2026-12-09 · F-017 · Broker gateway (MetaApi)
+- Status: DONE
+- What changed: `@app/broker-gateway`: `IBrokerGateway` + types (decimal-string
+  money, `Timeframe` from shared), `MetaApiGateway` (provisioning, deploy,
+  undeploy, remove, status, account info, candles, current price),
+  `MetaApiHttpClient` per host, `MetaApiErrorMapper`, broker errors
+  (`BROKER_AUTH_FAILED`, `BROKER_SERVER_NOT_FOUND`, `BROKER_NOT_READY`,
+  `BROKER_SYMBOL_NOT_FOUND` in shared `ERROR_CODES`), `PollingPriceStream`.
+  Core `BaseGateway`: `requestResponse` (status + headers, for 202 +
+  Retry-After) and the `mapErrorResponse` hook; mapped 4xx errors no longer
+  count against the circuit breaker.
+- Tests: 12 MetaApi contract tests (URLs/hosts per region, auth header,
+  stable transaction id, no retry on create, 202 pending, E_AUTH /
+  E_SRV_NOT_FOUND with suggestions / E_SERVER_TIMEZONE, deploy/undeploy/remove,
+  unknown states, not-deployed refusal, region host-injection guard, candle
+  order and decimal strings, price, malformed data rejected), 2 stream tests,
+  3 core gateway tests.
+- Decisions: REST over the MetaApi SDK: same retry/timeout/breaker/logging as
+  our other gateways, no heavy dependency, easy to fake. Endpoints follow
+  metaapi.cloud docs (provisioning createAccount/readAccount/deploy, client
+  readAccountInformation/readSymbolPrice, market data readHistoricalCandles);
+  the regional host pattern is inferred from the documented New York hosts.
+  Prices arrive as JSON numbers and are turned into strings straight away.
+- Follow-ups / open questions: owner to create a MetaApi account and provide
+  `METAAPI_TOKEN` (and the Exness demo feed account, F-019) so the gateway can
+  be checked against the real service; DELETE/undeploy endpoints are assumed
+  from the REST conventions and need that check. Order placement comes with
+  the trading features.
+- PR / commit: F-017 PR
+
 ## 2026-12-09 · F-016 · Web: auth, pricing, checkout and billing pages
 - Status: DONE
 - What changed: new package `@app/ui` (Button, TextField, CheckboxField,

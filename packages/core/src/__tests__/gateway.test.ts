@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
+  AppError,
   BaseGateway,
   CircuitBreaker,
   ExternalServiceError,
@@ -97,6 +98,59 @@ describe('BaseGateway', () => {
     fetchFn.mockResolvedValueOnce(json(200, { bid: 2 }));
     await expect(gw.getPrice()).resolves.toEqual({ bid: 2 });
     expect(gw.state).toBe('CLOSED');
+  });
+});
+
+class MappingGateway extends BaseGateway {
+  constructor(fetchFn: FetchFn) {
+    super(LoggerFactory.silent(), {
+      name: 'MappingApi',
+      baseUrl: 'https://api.example.com',
+      fetchFn,
+      sleepFn: () => Promise.resolve(),
+      circuitBreaker: { failureThreshold: 1, resetTimeoutMs: 60_000 },
+    });
+  }
+  protected override mapErrorResponse(status: number, body: unknown): AppError | undefined {
+    const code = (body as { details?: string } | undefined)?.details;
+    return status === 400 && code === 'E_AUTH'
+      ? new AppError('Wrong password', 400, { code: 'BROKER_AUTH_FAILED' })
+      : undefined;
+  }
+  create() {
+    return this.requestResponse('POST', '/accounts', { body: {} });
+  }
+  get state() {
+    return this.circuitState;
+  }
+}
+
+describe('BaseGateway error mapping and raw responses', () => {
+  it('maps a 4xx body to a domain error without opening the circuit', async () => {
+    const gateway = new MappingGateway(async () => json(400, { details: 'E_AUTH' }));
+    await expect(gateway.create()).rejects.toMatchObject({ code: 'BROKER_AUTH_FAILED' });
+    expect(gateway.state).toBe('CLOSED');
+  });
+
+  it('falls back to ExternalServiceError for unmapped or non-JSON bodies', async () => {
+    const gateway = new MappingGateway(async () => new Response('nope', { status: 403 }));
+    const error = await gateway.create().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ExternalServiceError);
+    expect((error as ExternalServiceError).upstreamStatus).toBe(403);
+  });
+
+  it('requestResponse exposes the status and headers (e.g. 202 + Retry-After)', async () => {
+    const gateway = new MappingGateway(
+      async () =>
+        new Response(JSON.stringify({ message: 'retry later' }), {
+          status: 202,
+          headers: { 'retry-after': '60' },
+        }),
+    );
+    const res = await gateway.create();
+    expect(res.status).toBe(202);
+    expect(res.headers.get('retry-after')).toBe('60');
+    expect(res.data).toEqual({ message: 'retry later' });
   });
 });
 

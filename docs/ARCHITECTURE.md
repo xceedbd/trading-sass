@@ -146,6 +146,27 @@ Interfaces (`IBrokerGateway`, `IPaymentGateway`, `INotificationChannel`,
 `ILlmClient`) are the reuse points: new broker, payment provider, alert channel
 or AI vendor = **one new class**, no changes to services.
 
+### Broker gateway (`packages/broker-gateway`, F-017)
+
+- `IBrokerGateway`: `provisionAccount` (returns `created` or `pending` with
+  the provider's wait), `deployAccount`, `undeployAccount`, `removeAccount`,
+  `getAccountStatus`, `getAccountInfo`, `getCandles` (oldest first, ≤ 1000),
+  `getPrice`. All prices and money are decimal strings.
+- `MetaApiGateway` talks to MetaApi's REST APIs: the provisioning host, and
+  per-region client and market-data hosts (`mt-client-api-v1.<region>…`,
+  `mt-market-data-client-api-v1.<region>…`). The region is read once per
+  account (only when `DEPLOYED`) and must be a plain host label.
+- Account creation is never retried by the HTTP layer; the `transaction-id`
+  header is derived from our `BrokerAccount.id`, so our own retries resume the
+  same provisioning. The password goes straight into that one request body.
+- Provider errors become domain errors: `E_AUTH` → `BrokerAuthError`,
+  `E_SRV_NOT_FOUND` → `BrokerServerNotFoundError` (with suggested servers),
+  `E_SERVER_TIMEZONE` / not deployed → `BrokerNotReadyError`. Core
+  `BaseGateway.mapErrorResponse` is the hook for this.
+- `PollingPriceStream` emits changed prices per symbol (v1 polls
+  `current-price` with `keepSubscription`; a WebSocket stream can replace it
+  behind the same API).
+
 ### Analysis engine (`packages/analysis-engine`)
 
 Pure, synchronous, no database or network ⇒ same code in live trading,

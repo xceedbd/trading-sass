@@ -1,0 +1,110 @@
+import type { Timeframe } from '@app/shared';
+
+export type BrokerPlatform = 'mt4' | 'mt5';
+
+/** Everything needed to connect a customer's MT account. The password is never stored. */
+export interface ProvisionAccountRequest {
+  /**
+   * Our stable id for this connection (BrokerAccount.id). Retrying with the same id
+   * resumes the same provisioning instead of creating a second account.
+   */
+  requestId: string;
+  name: string;
+  server: string;
+  login: string;
+  password: string;
+  platform: BrokerPlatform;
+  /** Provider region, e.g. `london`; the provider picks one when omitted. */
+  region?: string;
+}
+
+export type ProvisionResult =
+  | { status: 'created'; providerAccountId: string }
+  /** The provider is still detecting broker settings; call again with the same requestId. */
+  | { status: 'pending'; retryAfterSeconds: number };
+
+export type BrokerAccountState =
+  | 'CREATED'
+  | 'DRAFT'
+  | 'DEPLOYING'
+  | 'DEPLOYED'
+  | 'DEPLOY_FAILED'
+  | 'UNDEPLOYING'
+  | 'UNDEPLOYED'
+  | 'UNDEPLOY_FAILED'
+  | 'DELETING'
+  | 'UNKNOWN';
+
+export type BrokerConnectionStatus =
+  'CONNECTED' | 'DISCONNECTED' | 'DISCONNECTED_FROM_BROKER' | 'UNKNOWN';
+
+export interface BrokerAccountStatus {
+  providerAccountId: string;
+  state: BrokerAccountState;
+  connectionStatus: BrokerConnectionStatus;
+  region: string;
+}
+
+/** Money values are decimal strings (CLAUDE.md §4.7). */
+export interface BrokerAccountInfo {
+  broker: string;
+  server: string;
+  currency: string;
+  balance: string;
+  equity: string;
+  margin: string;
+  freeMargin: string;
+  leverage: number;
+  tradeAllowed: boolean;
+  /** `ACCOUNT_TRADE_MODE_DEMO` etc. as reported by the terminal. */
+  type: string | null;
+}
+
+/** OHLC as decimal strings; `time` is the candle open time in UTC. */
+export interface BrokerCandle {
+  symbol: string;
+  timeframe: Timeframe;
+  time: Date;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  tickVolume: number;
+  spread: number | null;
+}
+
+export interface BrokerPrice {
+  symbol: string;
+  bid: string;
+  ask: string;
+  time: Date;
+}
+
+export interface CandleQuery {
+  /** Load candles that opened at or before this time (newest first window). Latest when omitted. */
+  before?: Date;
+  /** At most 1000. */
+  limit?: number;
+}
+
+/**
+ * Connection to customers' MT4/MT5 accounts and to market data (CLAUDE.md §4.3).
+ * The live implementation is `MetaApiGateway`; tests use fakes.
+ */
+export interface IBrokerGateway {
+  readonly provider: 'METAAPI';
+  provisionAccount(request: ProvisionAccountRequest): Promise<ProvisionResult>;
+  deployAccount(providerAccountId: string): Promise<void>;
+  undeployAccount(providerAccountId: string): Promise<void>;
+  removeAccount(providerAccountId: string): Promise<void>;
+  getAccountStatus(providerAccountId: string): Promise<BrokerAccountStatus>;
+  getAccountInfo(providerAccountId: string): Promise<BrokerAccountInfo>;
+  /** Oldest first. */
+  getCandles(
+    providerAccountId: string,
+    symbol: string,
+    timeframe: Timeframe,
+    query?: CandleQuery,
+  ): Promise<BrokerCandle[]>;
+  getPrice(providerAccountId: string, symbol: string): Promise<BrokerPrice>;
+}
