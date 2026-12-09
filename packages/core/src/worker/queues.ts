@@ -31,3 +31,8 @@ export const notificationJobId = (notificationId: string): string => `notify:${n
 /** Signal dispatch queue job (F-032): one per new signal, fans it out to entitled users. */
 export const DISPATCH_SIGNAL_JOB = 'dispatch';
 export const dispatchJobId = (signalId: string): string => `dispatch:${signalId}`;
+
+/** Execution queue job (F-037): one per (auto-trading account, signal); never runs twice. */
+export const EXECUTE_SIGNAL_JOB = 'execute';
+export const executionJobId = (brokerAccountId: string, signalId: string): string =>
+  `execute:${brokerAccountId}:${signalId}`;

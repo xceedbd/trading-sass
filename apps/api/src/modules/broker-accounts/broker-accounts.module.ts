@@ -1,5 +1,6 @@
 import { BaseModule, type DependencyContainer } from '@app/core';
 import type { Router } from 'express';
+import { AutoTradingService } from './auto-trading.service.js';
 import { ApiDocs } from '../../openapi/openapi-registry.js';
 import { AuthGuard } from '../auth/index.js';
 import { BrokerAccountsController } from './broker-accounts.controller.js';
@@ -16,6 +17,7 @@ export class BrokerAccountsModule extends BaseModule {
   override register(container: DependencyContainer): void {
     container.registerSingleton(BrokerAccountsRepository);
     container.registerSingleton(BrokerAccountsService);
+    container.registerSingleton(AutoTradingService);
     container.registerSingleton(BrokerAccountsController);
     registerBrokerAccountsDocs(container.resolve(ApiDocs));
   }

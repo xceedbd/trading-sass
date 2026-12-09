@@ -57,6 +57,20 @@ export const connectBrokerAccountSchema = z.object({
 });
 export type ConnectBrokerAccountDto = z.output<typeof connectBrokerAccountSchema>;
 
+/**
+ * Turn auto trading on/off for one account (FR-24). Turning it on needs the
+ * current two-factor code and acceptance of the auto-trading risk terms.
+ */
+export const autoTradingUpdateSchema = z.discriminatedUnion('enabled', [
+  z.object({
+    enabled: z.literal(true),
+    code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'),
+    acceptRisk: z.literal(true, 'Accept the auto-trading risk terms to continue'),
+  }),
+  z.object({ enabled: z.literal(false) }),
+]);
+export type AutoTradingUpdateDto = z.output<typeof autoTradingUpdateSchema>;
+
 export const signalListQuerySchema = paginationQuerySchema.extend({
   symbolId: idSchema.optional(),
   style: z.enum(TRADING_STYLES).optional(),

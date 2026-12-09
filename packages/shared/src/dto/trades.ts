@@ -19,7 +19,12 @@ export const tradeListQuerySchema = paginationQuerySchema;
 export type TradeListQuery = z.output<typeof tradeListQuerySchema>;
 
 /** Why no lot could be suggested; the customer can still type one. */
-export const LOT_UNAVAILABLE_REASONS = ['BELOW_MIN_LOT', 'NO_RATE', 'INVALID_INPUT'] as const;
+export const LOT_UNAVAILABLE_REASONS = [
+  'BELOW_MIN_LOT',
+  'NO_RATE',
+  'PAST_STOP',
+  'INVALID_INPUT',
+] as const;
 export type LotUnavailableReason = (typeof LOT_UNAVAILABLE_REASONS)[number];
 
 export interface TradePreviewDto {

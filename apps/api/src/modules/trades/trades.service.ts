@@ -1,8 +1,5 @@
-import { BrokerTradeRejectedError, type BrokerSymbolSpec } from '@app/broker-gateway';
 import {
-  AppError,
   BaseService,
-  ExternalServiceError,
   inject,
   injectable,
   NotFoundError,
@@ -11,14 +8,16 @@ import {
   type IClock,
   type Logger,
 } from '@app/core';
-import { Prisma } from '@app/database';
+import { Prisma, type PrismaClient } from '@app/database';
 import type { ManualTradeDto, Paginated, TradeDto, TradeListQuery } from '@app/shared';
+import { OrderPlacer, TradePlanner, TradeStore } from '@app/trading';
+import { API_TOKENS } from '../../bootstrap/tokens.js';
 import type { AuthContext } from '../auth/index.js';
 import { SignalsService } from '../signals/index.js';
 import { TradeMapper } from './trade.mapper.js';
-import { TradeAccounts, type TradableAccount } from './trade-accounts.js';
-import { IdempotencyKeyConflictError, TradeUnconfirmedError } from './trades.errors.js';
-import { TradesRepository, type TradeWithSymbol } from './trades.repository.js';
+import { TradeAccounts } from './trade-accounts.js';
+import { IdempotencyKeyConflictError } from './trades.errors.js';
+import { TradesRepository } from './trades.repository.js';
 
 export interface PlaceResult {
   trade: TradeDto;
@@ -27,21 +26,24 @@ export interface PlaceResult {
 }
 
 /**
- * Manual trades (FR-23). The row is stored as QUEUED under the client's
- * idempotency key **before** the order goes out, so a double click or a
- * retried request returns the same trade and never sends a second order.
- * An unclear broker answer leaves the trade FAILED, not resent.
+ * Manual trades (FR-23), sent through the shared `OrderPlacer`: the row is
+ * stored under the client's idempotency key before the order goes out, so a
+ * double click or retry returns the same trade and never sends twice.
  */
 @injectable()
 export class TradesService extends BaseService {
+  private readonly placer: OrderPlacer;
+
   constructor(
     @inject(TOKENS.Logger) logger: Logger,
-    @inject(TOKENS.Clock) private readonly clock: IClock,
+    @inject(TOKENS.Clock) clock: IClock,
+    @inject(API_TOKENS.Prisma) prisma: PrismaClient,
     private readonly repo: TradesRepository,
     private readonly signals: SignalsService,
     private readonly accounts: TradeAccounts,
   ) {
     super(logger);
+    this.placer = new OrderPlacer(this.logger, clock, new TradeStore(prisma));
   }
 
   async place(caller: AuthContext, dto: ManualTradeDto): Promise<PlaceResult> {
@@ -49,16 +51,26 @@ export class TradesService extends BaseService {
     if (replay !== null) return replay;
 
     await this.assertEntitled(caller, dto);
-    const tradable = await this.accounts.tradable(caller.userId, dto.brokerAccountId);
-    const { brokerSymbol } = await this.accounts.symbol(dto.symbolId, tradable.account.server);
-    const spec = await tradable.gateway.getSymbolSpec(tradable.providerAccountId, brokerSymbol);
-    TradesService.assertLot(dto.lot, spec);
+    const { account, providerAccountId, gateway } = await this.accounts.tradable(
+      caller.userId,
+      dto.brokerAccountId,
+    );
+    const { brokerSymbol } = await this.accounts.symbol(dto.symbolId, account.server);
+    const spec = await gateway.getSymbolSpec(providerAccountId, brokerSymbol);
+    if (!TradePlanner.lotAllowed(dto.lot, spec)) {
+      const step = new Prisma.Decimal(spec.volumeStep).toFixed();
+      throw new ValidationError(
+        `Lot must be between ${spec.minVolume} and ${spec.maxVolume} in steps of ${step}`,
+        [{ path: 'lot', message: 'Not allowed by the broker' }],
+      );
+    }
 
-    let trade: TradeWithSymbol;
-    try {
-      trade = await this.repo.createQueued({
+    const outcome = await this.placer.place({
+      gateway,
+      providerAccountId,
+      trade: {
         userId: caller.userId,
-        brokerAccountId: tradable.account.id,
+        brokerAccountId: account.id,
         signalId: dto.signalId ?? null,
         symbolId: dto.symbolId,
         source: 'MANUAL',
@@ -71,14 +83,22 @@ export class TradesService extends BaseService {
         stopLoss: dto.stopLoss,
         takeProfit: dto.takeProfit,
         idempotencyKey: dto.idempotencyKey,
-      });
-    } catch (error) {
-      // Two identical requests at once: the loser returns the winner's trade.
-      const raced = await this.replay(caller.userId, dto.idempotencyKey);
-      if (raced !== null) return raced;
-      throw error;
-    }
-    return { trade: await this.send(tradable, trade, dto), created: true };
+      },
+      order: {
+        symbol: brokerSymbol,
+        direction: dto.direction,
+        orderType: dto.orderType,
+        volume: dto.lot,
+        ...(dto.orderType === 'MARKET' ? {} : { openPrice: dto.entry }),
+        stopLoss: dto.stopLoss,
+        takeProfit: dto.takeProfit,
+      },
+    });
+    if (outcome.trade.userId !== caller.userId) throw new IdempotencyKeyConflictError();
+    return {
+      trade: await this.get(caller.userId, outcome.trade.id),
+      created: outcome.status === 'placed',
+    };
   }
 
   async list(userId: string, query: TradeListQuery): Promise<Paginated<TradeDto>> {
@@ -98,63 +118,6 @@ export class TradesService extends BaseService {
     const trade = await this.repo.findForUser(userId, id);
     if (trade === null) throw new NotFoundError('Trade');
     return TradeMapper.dto(trade);
-  }
-
-  private async send(
-    { gateway, providerAccountId }: TradableAccount,
-    trade: TradeWithSymbol,
-    dto: ManualTradeDto,
-  ): Promise<TradeDto> {
-    try {
-      const result = await gateway.placeOrder(providerAccountId, {
-        clientId: trade.id,
-        symbol: trade.brokerSymbol,
-        direction: dto.direction,
-        orderType: dto.orderType,
-        volume: dto.lot,
-        ...(dto.orderType === 'MARKET' ? {} : { openPrice: dto.entry }),
-        stopLoss: dto.stopLoss,
-        takeProfit: dto.takeProfit,
-      });
-      const market = dto.orderType === 'MARKET';
-      const payload = { retcode: result.retcode, orderId: result.orderId };
-      const placed = await this.repo.markPlaced(trade.id, {
-        status: market ? 'OPEN' : 'PENDING',
-        brokerOrderId: result.orderId,
-        brokerPositionId: result.positionId,
-        openedAt: market ? this.clock.now() : null,
-        events: market
-          ? [
-              { type: 'ORDER_PLACED', payload },
-              { type: 'ORDER_FILLED', payload: { positionId: result.positionId } },
-            ]
-          : [{ type: 'ORDER_PLACED', payload }],
-      });
-      this.logger.info({ tradeId: trade.id, retcode: result.retcode }, 'manual order placed');
-      return TradeMapper.dto(placed);
-    } catch (error) {
-      if (error instanceof BrokerTradeRejectedError) {
-        await this.repo.markRejected(trade.id, error.message, {
-          retcode: error.retcode,
-          code: error.retcodeName,
-        });
-        throw error;
-      }
-      // A 4xx from the provider (or our own check) means no order was created.
-      const definite =
-        error instanceof ExternalServiceError
-          ? error.upstreamStatus !== undefined &&
-            error.upstreamStatus >= 400 &&
-            error.upstreamStatus < 500
-          : error instanceof AppError && error.statusCode < 500;
-      if (definite && error instanceof AppError) {
-        await this.repo.markRejected(trade.id, error.message, { code: error.code });
-        throw error;
-      }
-      this.logger.error({ tradeId: trade.id, err: error }, 'manual order unconfirmed');
-      await this.repo.markFailed(trade.id, new TradeUnconfirmedError(trade.id).message);
-      throw new TradeUnconfirmedError(trade.id);
-    }
   }
 
   private async replay(userId: string, key: string): Promise<PlaceResult | null> {
@@ -178,21 +141,6 @@ export class TradesService extends BaseService {
     const scope = await this.signals.scope(caller);
     if (scope !== 'ALL' && !scope.some((p) => p.symbolId === dto.symbolId)) {
       throw new NotFoundError('Symbol');
-    }
-  }
-
-  /** Lot within the broker's min/max and on its step (never rounded for the customer). */
-  static assertLot(lot: string, spec: BrokerSymbolSpec): void {
-    const value = new Prisma.Decimal(lot);
-    const step = new Prisma.Decimal(spec.volumeStep);
-    const min = new Prisma.Decimal(spec.minVolume);
-    const max = new Prisma.Decimal(spec.maxVolume);
-    const onStep = step.greaterThan(0) && value.mod(step).isZero();
-    if (value.lessThan(min) || value.greaterThan(max) || !onStep) {
-      throw new ValidationError(
-        `Lot must be between ${min.toFixed()} and ${max.toFixed()} in steps of ${step.toFixed()}`,
-        [{ path: 'lot', message: 'Not allowed by the broker' }],
-      );
     }
   }
 }

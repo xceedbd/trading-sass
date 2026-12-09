@@ -25,6 +25,7 @@ import { ExplanationService } from './jobs/explanation/explanation.service.js';
 import { ExplanationScheduler } from './jobs/explanation/explanation.worker.js';
 import { DispatchWiring } from './jobs/dispatch/dispatch-wiring.js';
 import { DispatchScheduler, SignalListeners } from './jobs/dispatch/dispatch.worker.js';
+import { ExecutionWiring } from './jobs/execution/execution-wiring.js';
 import { createWorkers } from './jobs/index.js';
 import { MarketDataWiring, QueueBackfillScheduler } from './jobs/market-data/market-data-wiring.js';
 import { MARKET_POLL_JOB } from './jobs/market-data/market-data.worker.js';
@@ -108,10 +109,26 @@ async function main(): Promise<void> {
             ]),
           },
         );
+  const brokerGateway = ExecutionWiring.gateway(config, logger);
+  const execution =
+    prisma === null || brokerGateway === null
+      ? undefined
+      : ExecutionWiring.trader(config, logger, clock, prisma, jobQueue, brokerGateway);
+  if (execution === undefined) {
+    logger.warn('DATABASE_URL or METAAPI_TOKEN not set: auto trading (execution queue) disabled');
+  }
   const dispatch =
     prisma === null
       ? undefined
-      : DispatchWiring.dispatcher(config, logger, clock, prisma, connection, jobQueue);
+      : DispatchWiring.dispatcher(
+          config,
+          logger,
+          clock,
+          prisma,
+          connection,
+          jobQueue,
+          execution === undefined ? null : ExecutionWiring.scheduler(prisma, jobQueue),
+        );
 
   const registry = new WorkerRegistry(
     createWorkers({
@@ -125,6 +142,7 @@ async function main(): Promise<void> {
         ? {}
         : { notifications: NotificationWiring.sender(config, logger, clock, prisma) }),
       ...(dispatch === undefined ? {} : { dispatch }),
+      ...(execution === undefined ? {} : { execution }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),

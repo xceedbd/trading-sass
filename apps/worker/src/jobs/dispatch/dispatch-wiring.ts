@@ -6,7 +6,7 @@ import type { Redis } from 'ioredis';
 import type { WorkerConfig } from '../../config/worker-env.js';
 import { DispatchRepository } from './dispatch.repository.js';
 import { RedisLivePublisher } from './redis-live-publisher.js';
-import { SignalDispatcher } from './signal-dispatcher.js';
+import { SignalDispatcher, type IAutoTradeScheduler } from './signal-dispatcher.js';
 
 /** Builds the signal dispatcher (F-032) from the worker's database, Redis and queue. */
 export class DispatchWiring {
@@ -17,6 +17,7 @@ export class DispatchWiring {
     prisma: PrismaClient,
     redis: Redis,
     jobs: IJobQueue,
+    autoTrades: IAutoTradeScheduler | null = null,
   ): SignalDispatcher {
     return new SignalDispatcher(
       logger,
@@ -26,6 +27,7 @@ export class DispatchWiring {
       new Notifier(logger, clock, new NotificationRepository(prisma), jobs),
       new RedisLivePublisher(redis),
       config.get('WEB_BASE_URL'),
+      autoTrades,
     );
   }
 }

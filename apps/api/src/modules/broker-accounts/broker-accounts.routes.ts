@@ -1,5 +1,5 @@
 import { ValidationPipe } from '@app/core';
-import { connectBrokerAccountSchema, idParamSchema } from '@app/shared';
+import { autoTradingUpdateSchema, connectBrokerAccountSchema, idParamSchema } from '@app/shared';
 import { Router } from 'express';
 import type { AuthGuard } from '../auth/index.js';
 import type { BrokerAccountsController } from './broker-accounts.controller.js';
@@ -21,6 +21,11 @@ export const buildBrokerAccountsRoutes = (
     '/:id/refresh',
     ValidationPipe.middleware({ params: idParamSchema }),
     controller.refresh,
+  );
+  router.put(
+    '/:id/auto-trading',
+    ValidationPipe.middleware({ params: idParamSchema, body: autoTradingUpdateSchema }),
+    controller.setAutoTrading,
   );
   router.delete('/:id', ValidationPipe.middleware({ params: idParamSchema }), controller.remove);
   return router;

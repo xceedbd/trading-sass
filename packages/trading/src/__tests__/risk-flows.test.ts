@@ -71,6 +71,16 @@ describe.runIf(Boolean(dbUrl))('risk domain with MySQL', () => {
     await expect(service.get(id)).resolves.toEqual(saved);
   });
 
+  it('opens the day once when two first calls race', async () => {
+    const id = await user();
+    const day = new Date('2026-12-09T00:00:00Z');
+    const rows = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => repo.openDay(id, day, String(1000 + i))),
+    );
+    expect(new Set(rows.map((r) => r.id)).size).toBe(1);
+    expect(await prisma.dailyRiskState.count({ where: { userId: id } })).toBe(1);
+  });
+
   it('halts auto trading once the day’s realized loss reaches the limit, once', async () => {
     const guard = new DailyLossGuard(repo, clock, 120);
     const id = await user();

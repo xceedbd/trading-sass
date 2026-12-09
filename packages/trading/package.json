@@ -2,7 +2,7 @@
   "name": "@app/trading",
   "version": "0.0.0",
   "private": true,
-  "description": "Trading risk domain shared by api and worker: position sizing, daily loss guard, kill switch, risk settings.",
+  "description": "Trading domain shared by api and worker: risk (sizing, daily loss, kill switch, settings) and order placement.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,9 +22,10 @@
     "clean": "rm -rf dist .turbo coverage"
   },
   "dependencies": {
+    "@app/broker-gateway": "workspace:*",
     "@app/core": "workspace:*",
     "@app/database": "workspace:*",
-    "zod": "^4.6.7",
-    "@app/shared": "workspace:*"
+    "@app/shared": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

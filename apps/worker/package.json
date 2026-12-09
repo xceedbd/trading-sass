@@ -25,6 +25,7 @@
     "@app/notifications": "workspace:*",
     "@app/payment-gateway": "workspace:*",
     "@app/shared": "workspace:*",
+    "@app/trading": "workspace:*",
     "bullmq": "^6.7.13",
     "ioredis": "^6.1.1",
     "reflect-metadata": "^0.2.2",

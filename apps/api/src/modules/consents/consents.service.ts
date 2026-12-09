@@ -60,6 +60,13 @@ export class ConsentsService extends BaseService {
     return (await this.status(userId)).filter((s) => !s.upToDate).map((s) => s.type);
   }
 
+  /** Records acceptance of the current auto-trading terms (FR-24, separate from sign-up). */
+  async acceptAutoTrading(userId: string, meta: ClientMeta): Promise<void> {
+    const version = (await this.settings.legalVersions()).AUTO_TRADING;
+    await this.consents.create({ userId, type: 'AUTO_TRADING', version, ...meta });
+    this.logger.info({ userId, version }, 'auto-trading consent recorded');
+  }
+
   /** Records acceptance of the current version (a stale version is refused). */
   async accept(userId: string, dto: AcceptConsentDto, meta: ClientMeta): Promise<ConsentStatus[]> {
     const current = (await this.currentVersions())[dto.type];

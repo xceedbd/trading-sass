@@ -223,6 +223,9 @@ importers:
       '@app/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@app/trading':
+        specifier: workspace:*
+        version: link:../../packages/trading
       bullmq:
         specifier: ^6.7.13
         version: 6.7.13(ioredis@6.1.1)
@@ -403,6 +406,9 @@ importers:
 
   packages/trading:
     dependencies:
+      '@app/broker-gateway':
+        specifier: workspace:*
+        version: link:../broker-gateway
       '@app/core':
         specifier: workspace:*
         version: link:../core
