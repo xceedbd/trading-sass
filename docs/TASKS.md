@@ -17,6 +17,25 @@ Template:
 
 ---
 
+## 2026-12-09 · F-008 · Web skeleton (`apps/web`)
+- Status: DONE
+- What changed: `@app/web` on Next.js 16.5 (App Router, Turbopack,
+  `output: 'standalone'`, no `x-powered-by`), React 19, Tailwind CSS v4 via
+  `@tailwindcss/postcss` with dark theme tokens (surface, border, brand,
+  buy/sell), root layout + metadata, TanStack Query `Providers`, `ApiClient`
+  base class (envelope unwrap, bearer token hook, `ApiClientError` with code
+  / requestId, pagination, network/204 handling) + `HealthApi`, home page
+  using `@app/shared` constants and a live `ApiStatus` badge.
+  ESLint: `@next/eslint-plugin-next` + `eslint-plugin-react-hooks` for
+  `apps/web`. `typecheck` runs `next typegen` first so a fresh checkout works.
+- Tests: 5 ApiClient tests + SSR render test of the home page (Vitest).
+  `next build` passes; `next start` served the page (200, content checked).
+- Decisions: plain `@next/eslint-plugin-next` + react-hooks instead of
+  `eslint-config-next` to avoid clashing with the root typed config.
+- Follow-ups / open questions: `packages/ui` gets created when the first
+  shared component is needed (F-016). Next: F-009 CI.
+- PR / commit: F-008 PR
+
 ## 2026-12-09 · F-007 · Worker skeleton (`apps/worker`)
 - Status: DONE
 - What changed: core gained `QUEUE_NAMES` (system, market-data, analysis,
