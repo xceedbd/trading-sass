@@ -1,0 +1,305 @@
+# System Architecture
+
+_Status: proposed, for review. Stack set by the owner: **Next.js + TypeScript +
+Tailwind CSS** (frontend), **Node.js + Express + Prisma + MySQL** (backend).
+Style: **class-based modular architecture** for reuse._
+
+---
+
+## 1. High-level view
+
+```
+                    ┌──────────────────────────┐
+   Customer ──────▶ │  apps/web  (Next.js)     │  browser push (service worker)
+   Admin    ──────▶ │  dashboard, charts, admin│
+                    └────────────┬─────────────┘
+                                 │ HTTPS (REST /api/v1) + WebSocket (Socket.IO)
+                    ┌────────────▼─────────────┐
+                    │  apps/api  (Express)     │  auth, users, subscriptions,
+                    │  REST + WS gateway       │  broker accounts, signals, trades
+                    └──┬──────────┬────────────┘
+                       │          │ enqueue jobs
+                 Prisma│   ┌──────▼───────┐
+                ┌──────▼─┐ │ Redis        │ (BullMQ queues, cache, pub/sub)
+                │ MySQL  │ └──────┬───────┘
+                └──────▲─┘        │ consume
+                       │   ┌──────▼──────────────────────────────────────┐
+                       └───┤ apps/worker (Node, same codebase)           │
+                           │  • MarketDataWorker  (candles from feed)    │
+                           │  • AnalysisWorker    (runs analysis-engine) │
+                           │  • SignalDispatcher  (fan-out to users)     │
+                           │  • ExecutionWorker   (orders via broker)    │
+                           │  • TradeManager      (partial close, BE)    │
+                           │  • NotificationWorker(Telegram, push)       │
+                           │  • BillingWorker     (renewals, expiry)     │
+                           └──┬───────────┬─────────────┬────────────────┘
+                              │           │             │
+                        MetaApi.cloud  Claude API   NOWPayments / Telegram
+                     (MT4/MT5 brokers) (explanations) (USDT)      (alerts)
+```
+
+Why a separate worker process: analysis and trade execution must keep running
+regardless of web traffic, must retry safely, and must scale independently.
+Why Redis (an addition to the stated stack): BullMQ job queues, distributed
+locks (one execution per signal per account), rate limiting, and Socket.IO
+fan-out. MySQL stays the source of truth.
+
+---
+
+## 2. Repository layout (monorepo)
+
+pnpm workspaces + Turborepo. One language (TypeScript) end-to-end, shared
+types between frontend, API and engine.
+
+```
+trading-sass/
+├── apps/
+│   ├── web/                 # Next.js (App Router) + Tailwind
+│   ├── api/                 # Express HTTP + WebSocket server
+│   └── worker/              # BullMQ workers (same modules as api)
+├── packages/
+│   ├── core/                # base classes, errors, logger, config, DI container
+│   ├── database/            # Prisma schema, client, migrations, seed
+│   ├── analysis-engine/     # pure TS detectors + signal builder (no I/O)
+│   ├── backtester/          # replays candles through analysis-engine
+│   ├── broker-gateway/      # IBrokerGateway + MetaApiGateway (+ future adapters)
+│   ├── shared/              # DTOs, zod schemas, enums, constants (web + api)
+│   └── ui/                  # shared React components (later reused by mobile web)
+├── docs/                    # SPEC, ARCHITECTURE, RESEARCH, rules, TASKS log
+└── .github/workflows/       # CI: lint, typecheck, test, build
+```
+
+---
+
+## 3. Backend: class-based modular design
+
+Every feature is a **module** with the same class layers. Base classes live in
+`packages/core` so each module only writes what is specific to it.
+
+```
+apps/api/src/modules/<feature>/
+├── <feature>.module.ts        # registers classes in the DI container + routes
+├── <feature>.controller.ts    # class XController extends BaseController
+├── <feature>.service.ts       # class XService extends BaseService (business rules)
+├── <feature>.repository.ts    # class XRepository extends BaseRepository<Model>
+├── <feature>.routes.ts        # Express Router wiring controller methods
+├── dto/                       # zod schemas (from packages/shared)
+└── __tests__/
+```
+
+### Core base classes (`packages/core`)
+
+| Class | Responsibility |
+|---|---|
+| `BaseController` | `ok()`, `created()`, `paginated()` helpers; wraps async handlers; maps `AppError` to HTTP |
+| `BaseService` | logger, transaction helper (`this.tx(fn)`), event emitter access |
+| `BaseRepository<T>` | generic `findById`, `findMany(paginate, filters)`, `create`, `update`, `softDelete` over a Prisma delegate |
+| `BaseModule` | `register(container)` + `routes()` contract; `App` loads modules from a list |
+| `BaseWorker<TJob>` | BullMQ worker wrapper: retries, backoff, idempotency key, metrics, graceful shutdown |
+| `BaseGateway` | HTTP client with retry, timeout, circuit breaker for external APIs |
+| `AppError` (+ `NotFoundError`, `ValidationError`, `ForbiddenError`, `PaymentRequiredError`) | typed errors |
+| `ValidationPipe` | validates `body/query/params` with zod, returns typed DTO |
+| `Config` | typed env loading + validation at boot (fails fast) |
+| `Logger` | pino, request id, redaction of secrets (`password`, `token`) |
+| `Container` | DI using **tsyringe** (constructor injection, interfaces via tokens) |
+
+Example:
+
+```ts
+@injectable()
+export class SignalService extends BaseService {
+  constructor(
+    private readonly signals: SignalRepository,
+    private readonly subscriptions: SubscriptionService,
+    @inject(TOKENS.EventBus) private readonly events: IEventBus,
+  ) { super(); }
+
+  async listForUser(userId: string, q: ListSignalsDto) {
+    const pairs = await this.subscriptions.allowedSymbols(userId);
+    return this.signals.findMany({ ...q, symbolIn: pairs });
+  }
+}
+```
+
+### Modules
+
+| Module | Main classes | Notes |
+|---|---|---|
+| `auth` | `AuthService`, `JwtTokenService`, `PasswordHasher` (argon2), `TwoFactorService` (TOTP) | access token 15 min + rotating refresh token (httpOnly cookie) |
+| `users` | `UserService`, `UserRepository` | profile, country, ToS acceptance record |
+| `plans` | `PlanService` | tiers & prices editable in admin (`maxSymbols`, `maxBrokerAccounts`, `priceUsd`) |
+| `subscriptions` | `SubscriptionService`, `EntitlementService` | active? which symbols? trial? |
+| `billing` | `BillingService`, `IPaymentGateway` → `NowPaymentsGateway`, `WebhookVerifier` | invoices, IPN, ledger |
+| `broker-accounts` | `BrokerAccountService`, `IBrokerGateway` | connect/disconnect, status, balance |
+| `symbols` | `SymbolService`, `SymbolMapService` | master list + per-broker mapping |
+| `market-data` | `CandleRepository`, `CandleAggregator`, `MarketFeedService` | M1 ingest, resample all TFs |
+| `analysis` | `AnalysisOrchestrator` (calls `packages/analysis-engine`) | runs on candle-close events |
+| `signals` | `SignalService`, `SignalExplainer` (`ILlmClient` → `ClaudeClient`) | stores signals + AI text |
+| `trading` | `OrderService`, `RiskManager`, `PositionSizer`, `TradeManager`, `DailyLossGuard` | manual + auto |
+| `notifications` | `NotificationService`, `INotificationChannel` → `TelegramChannel`, `WebPushChannel` | user preferences |
+| `admin` | `AdminService` | plans, users, symbols, engine parameters, audit view |
+| `audit` | `AuditLogService` | append-only log of sensitive actions |
+
+Interfaces (`IBrokerGateway`, `IPaymentGateway`, `INotificationChannel`,
+`ILlmClient`) are the reuse points: new broker, payment provider, alert channel
+or AI vendor = **one new class**, no changes to services.
+
+### Analysis engine (`packages/analysis-engine`)
+
+Pure, synchronous, no database or network ⇒ same code in live trading,
+backtester and unit tests.
+
+```
+SwingDetector, StructureAnalyzer (BOS/CHoCH, protected/targeted),
+ZoneDetector (pivot, range, FVG, breaker/flip), LiquidityDetector (EQH/EQL,
+trendline, curved), RangeDetector (premium/discount, deviation),
+BollingerRangeDetector, OrderFlowStateMachine, WyckoffDetector,
+ConfluenceScorer, ScenarioBuilder, RiskRewardCalculator, SignalBuilder
+```
+Each implements `IDetector<I, O>`; a `StylePipeline` (Swing/Day/Scalp) is a
+class composed from detectors + `StyleConfig`. Rules are in
+[DETECTION_RULES.md](./DETECTION_RULES.md).
+
+---
+
+## 4. Frontend (`apps/web`)
+
+- Next.js App Router, TypeScript, Tailwind CSS, **TanStack Query** for API
+  state, **zod** forms (react-hook-form), **Socket.IO client** for live
+  signals/prices.
+- Charts: **TradingView Lightweight Charts** (free, Apache-2.0) with custom
+  overlays for zones, FVGs, liquidity lines, entry/SL/TP boxes.
+- Class-based API layer: `ApiClient` (base, auth refresh, errors) →
+  `SignalsApi`, `TradesApi`, `BrokerAccountsApi`… (reused by mobile app later).
+- Pages: landing/pricing, auth, onboarding (plan → payment → broker connect →
+  pick symbols → risk settings → alerts), dashboard, signal detail with chart
+  + AI explanation, trades/history, settings, admin area.
+- Service worker for Web Push; PWA manifest (needed for iOS push).
+
+---
+
+## 5. Data model (Prisma, MySQL)
+
+The full, validated schema is in
+[`packages/database/prisma/schema.prisma`](../packages/database/prisma/schema.prisma)
+(users, sessions, consents, plans, subscriptions, invoices, payment webhooks,
+broker accounts, symbols & per-broker maps, candles, engine configs, zones,
+signals, risk settings, daily risk state, trades & trade events,
+notifications, backtests, app settings, audit log). Simplified overview:
+
+```prisma
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  role Role @default(CUSTOMER)        // CUSTOMER | ADMIN
+  country String?
+  twoFactorSecret String?             // encrypted
+  telegramChatId String?
+  createdAt DateTime @default(now())
+  subscriptions Subscription[]
+  brokerAccounts BrokerAccount[]
+  riskSettings RiskSettings?
+  symbols UserSymbol[]
+}
+model Plan { id String @id @default(cuid()) name String maxSymbols Int maxBrokerAccounts Int priceUsd Decimal @db.Decimal(10,2) intervalDays Int @default(30) isActive Boolean @default(true) }
+model Subscription { id String @id @default(cuid()) userId String planId String status SubStatus /* TRIAL|ACTIVE|GRACE|EXPIRED|CANCELLED */ currentPeriodEnd DateTime }
+model Invoice { id String @id @default(cuid()) userId String planId String amountUsd Decimal @db.Decimal(10,2) provider String providerInvoiceId String @unique status InvoiceStatus payCurrency String txHash String? paidAt DateTime? }
+model BrokerAccount { id String @id @default(cuid()) userId String platform Platform /* MT4|MT5 */ server String login String provider String /* METAAPI */ providerAccountId String accessType AccessType /* READONLY|TRADING */ autoTradeEnabled Boolean @default(false) status String }
+model Symbol { id String @id @default(cuid()) name String @unique /* canonical e.g. XAUUSD */ digits Int pipSize Decimal @db.Decimal(12,6) isActive Boolean }
+model SymbolMap { id String @id @default(cuid()) symbolId String brokerServer String brokerSymbol String /* e.g. XAUUSDm */ @@unique([symbolId, brokerServer]) }
+model UserSymbol { userId String symbolId String @@id([userId, symbolId]) }
+model Candle { symbolId String timeframe Timeframe time DateTime open Decimal @db.Decimal(18,6) high Decimal @db.Decimal(18,6) low Decimal @db.Decimal(18,6) close Decimal @db.Decimal(18,6) volume Int @@id([symbolId, timeframe, time]) }
+model Signal { id String @id @default(cuid()) symbolId String style Style direction Direction entryLow Decimal entryHigh Decimal entry Decimal sl Decimal tp1 Decimal tpFinal Decimal rr Decimal score Int confluences Json analysisSnapshot Json explanation String? @db.Text status SignalStatus expiresAt DateTime createdAt DateTime @default(now()) }
+model RiskSettings { userId String @id riskPercent Decimal @db.Decimal(5,2) dailyLossLimitPct Decimal @db.Decimal(5,2) maxOpenTrades Int styles Json /* which styles to auto-trade */ }
+model Trade { id String @id @default(cuid()) userId String brokerAccountId String signalId String? source TradeSource /* AUTO|MANUAL */ brokerOrderId String? lot Decimal entry Decimal sl Decimal tp Decimal status TradeStatus pnl Decimal? openedAt DateTime? closedAt DateTime? @@unique([brokerAccountId, signalId]) /* idempotency */ }
+model EngineConfig { id String @id @default(cuid()) style Style version Int params Json isActive Boolean }
+model AuditLog { id String @id @default(cuid()) actorId String? action String entity String entityId String meta Json createdAt DateTime @default(now()) }
+model PushSubscription { id String @id @default(cuid()) userId String endpoint String @db.Text keys Json }
+```
+
+Notes: Decimals for all prices/money (never floats). `Candle` will be the
+largest table ⇒ composite PK, only keep M1 for N days; store higher TFs long
+term. Move to a time-series store only if needed.
+
+---
+
+## 6. Key flows
+
+**A. Candle close → signal**
+1. `MarketDataWorker` streams M1 from the Exness master account via MetaApi,
+   upserts `Candle`, `CandleAggregator` closes higher TFs.
+2. On each TF close it emits `candle.closed(symbol, tf)` → `AnalysisWorker`
+   runs only the style pipelines that use that TF.
+3. If `SignalBuilder` passes (≥3 confluences, RR ≥ 3) → `Signal` saved
+   (unique per symbol/style/zone to prevent duplicates) → `SignalExplainer`
+   adds AI text → `SignalDispatcher`.
+
+**B. Signal → users**
+`SignalDispatcher` finds users with an active subscription that includes the
+symbol ⇒ WebSocket event + Telegram + Web Push. For users with
+`autoTradeEnabled` ⇒ enqueue `ExecutionJob(userId, brokerAccountId, signalId)`.
+
+**C. Auto execution** (`ExecutionWorker`)
+1. Lock `(brokerAccountId, signalId)`; check `Trade` unique key (idempotent).
+2. `EntitlementService` (subscription active, symbol allowed),
+   `DailyLossGuard`, `maxOpenTrades`, spread check.
+3. Map symbol with `SymbolMap`; get live price; if price already past entry
+   by > tolerance or SL hit ⇒ skip.
+4. `PositionSizer` computes lot from user risk %; place pending/market order
+   with SL/TP via `IBrokerGateway`.
+5. Save `Trade`, audit log, notify.
+
+**D. Trade management** (`TradeManager`)
+Subscribes to position price updates; at 1:2 ⇒ partial close 50% + SL to
+entry; respects lot step rules (see DETECTION_RULES.md §12).
+
+**E. Billing**
+Pick plan → `BillingService.createInvoice` → NOWPayments invoice URL →
+customer pays USDT → IPN webhook (signature verified, idempotent) → invoice
+PAID → subscription ACTIVE until `+intervalDays`. `BillingWorker` sends renewal
+invoice 3 days before end; after end ⇒ GRACE (e.g. 2 days: signals only, auto
+off) ⇒ EXPIRED.
+
+---
+
+## 7. Security
+
+- Broker passwords: never stored; passed straight to MetaApi (RESEARCH.md §3).
+- Other secrets (2FA seed, Telegram tokens): AES-256-GCM with key from secret
+  manager.
+- argon2id passwords, TOTP 2FA (required for admins, optional for users;
+  required to enable auto-trading).
+- Helmet, CORS allow-list, rate limiting (Redis), zod validation on every
+  input, Prisma (parameterised SQL).
+- Webhook endpoints verify HMAC signature + idempotency key.
+- RBAC: `CUSTOMER`, `ADMIN` (later `SUPPORT`).
+- Audit log for login, broker connect, auto-trade toggle, plan changes, admin
+  actions. Global **kill switch** in admin to stop all auto-trading instantly.
+
+## 8. Reliability & operations
+
+- Docker Compose for local dev (MySQL, Redis); production: containers on a
+  VPS/cloud (api ×2, worker ×N, web on Vercel or a container).
+- Health checks, structured logs (pino) → log store, metrics + alerts
+  (queue lag, failed orders, feed disconnects).
+- Workers are idempotent and retry with backoff; dead-letter queue reviewed in
+  admin.
+- Daily MySQL backups; migrations via `prisma migrate deploy` in CI/CD.
+- Time: everything in **UTC**; "trading day" for daily loss limit = broker
+  server day (configurable).
+
+## 9. Testing strategy
+
+- Unit tests (Vitest) for every detector with hand-made candle fixtures.
+- Golden tests: real historical charts with owner-approved expected structures.
+- Integration tests for API modules (supertest + test MySQL).
+- Backtester regression run in CI on a fixed dataset (results must not
+  change unexpectedly).
+- E2E (Playwright) for signup → pay (sandbox) → connect demo → receive signal.
+
+## 10. Mobile later
+
+API-first (`/api/v1`, OpenAPI spec generated from zod), token auth already
+mobile-friendly, `packages/shared` types reused. React Native/Expo can reuse
+the `ApiClient` classes.
