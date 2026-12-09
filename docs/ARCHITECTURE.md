@@ -196,6 +196,11 @@ class composed from detectors + `StyleConfig`. Rules are in
   (BOS/CHoCH, protected/targeted, staircase). `MarketStructureDetector` runs
   both external (TF fractal size) and internal (`n = 1`, inside the current
   leg) structure; `BiasVoter` combines HTF trends per style.
+- Zones: `ZoneDetector` takes the series, ATR and external structure (plus
+  optional ranges, sweeps, HTF bias and dealing range) and returns FVGs and
+  zones with status, role (extreme/decisional) and score; `PoiSelector`
+  picks the POI for a bias. Every zone has a deterministic id and a
+  `createdAt` bar.
 - No repainting: a detector run on the first k bars returns exactly what the
   full run reports before bar k (prefix tests enforce this).
 
