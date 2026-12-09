@@ -17,6 +17,34 @@ Template:
 
 ---
 
+## 2026-12-09 · F-020 · Engine: swings and market structure
+- Status: DONE
+- What changed: `packages/analysis-engine` gets its core: `Candle` /
+  `CandleSeries` (validated, oldest first), `PriceScale` (decimal strings ⇄
+  exact integer points), `IDetector`, `EngineError`, `AtrIndicator` (Wilder),
+  `StructureConfig` (zod, per-TF fractal size, bias weights per style),
+  `SwingDetector`, `StructureAnalyzer` (BOS, CHoCH, protected/targeted,
+  staircase, swing labels), `MarketStructureDetector` (external + internal
+  structure for one TF), `BiasVoter`.
+- Tests: 39 engine tests: fixture tests for every §1–2 rule (fractals, flat
+  tops, significance filter + warm-up, labels, BOS/CHoCH both directions,
+  close vs wick, protected/targeted, staircase reset, internal leg, bias
+  threshold) plus prefix tests proving swings and events never repaint.
+- Decisions: prices inside the engine are integer points (price × 10^digits)
+  so comparisons are exact without decimal.js in hot loops; ATR and weights
+  are floats used only as thresholds and never become a price. Trend state
+  is event-driven (BOS sets it, CHoCH flips it, `ranging` until the first
+  break); the HH+HL / LH+LL reading is exposed as `swingTrend`. Protected
+  level = lowest low (bullish) / highest high (bearish) of the leg between
+  the broken level and the breaking bar. A swing is usable from the bar
+  after it is confirmed. The engine throws `EngineError`, not `AppError`,
+  because it must not depend on `@app/core` (Express/pino); callers map it.
+- Follow-ups / open questions: owner to confirm the proposed bias weights for
+  Day (D1 0.5, H12 0.3, H6 0.2) and Scalp (H6 0.6, H4 0.4); only the Swing
+  example is in DETECTION_RULES. Internal swing filter default 0.5 ATR is a
+  proposal.
+- PR / commit: F-020 PR
+
 ## 2026-12-09 · F-018 · Symbols module, broker names and admin page
 - Status: DONE
 - What changed: shared `symbolCreateSchema`, `symbolUpdateSchema`,
