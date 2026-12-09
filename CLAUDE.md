@@ -40,6 +40,7 @@ packages/analysis-engine pure TS detectors & signal builder (NO I/O)
 packages/backtester     replays candles through analysis-engine
 packages/broker-gateway IBrokerGateway + MetaApiGateway
 packages/payment-gateway NowPaymentsGateway (IPaymentGateway is in core)
+packages/llm            ClaudeClient (ILlmClient is in core), SignalExplainer + PriceGuard
 packages/billing        billing domain shared by api + worker (invoices, IPN, sweeps)
 packages/market-data    candles: backfill, live M1 ingest, resampling, candle.closed events
 packages/ui             shared React components

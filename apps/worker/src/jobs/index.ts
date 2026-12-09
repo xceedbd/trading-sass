@@ -4,6 +4,10 @@ import { AnalysisWorker, type ICandleClosedHandler } from './analysis/analysis.w
 import { BacktestWorker, type IBacktestExecutor } from './backtest/backtest.worker.js';
 import { BillingWorker, type ISubscriptionSweeper } from './billing/billing.worker.js';
 import {
+  ExplanationWorker,
+  type ISignalExplanationHandler,
+} from './explanation/explanation.worker.js';
+import {
   MarketDataWorker,
   type IBackfillScheduler,
   type IMarketFeed,
@@ -23,6 +27,8 @@ export interface WorkerDeps {
   backtests?: IBacktestExecutor;
   /** Present when DATABASE_URL is set. */
   analysis?: ICandleClosedHandler;
+  /** Present when the database and ANTHROPIC_API_KEY are set. */
+  explanations?: ISignalExplanationHandler;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -43,4 +49,7 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
       ]),
   ...(deps.backtests === undefined ? [] : [new BacktestWorker(deps.logger, deps.backtests)]),
   ...(deps.analysis === undefined ? [] : [new AnalysisWorker(deps.logger, deps.analysis)]),
+  ...(deps.explanations === undefined
+    ? []
+    : [new ExplanationWorker(deps.logger, deps.explanations)]),
 ];

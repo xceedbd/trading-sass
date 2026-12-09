@@ -42,6 +42,10 @@ export const workerEnvSchema = baseEnvSchema.extend({
   BACKFILL_M1_DAYS: z.coerce.number().int().min(1).max(60).default(7),
   BACKFILL_H1_DAYS: z.coerce.number().int().min(1).max(3_650).default(365),
   BACKFILL_D1_DAYS: z.coerce.number().int().min(1).max(10_000).default(3_650),
+  /** AI signal explanations (F-029); without a key the explanation queue is off. */
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high']).optional(),
 });
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

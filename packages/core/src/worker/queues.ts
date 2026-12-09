@@ -9,6 +9,7 @@ export const QUEUE_NAMES = {
   NOTIFICATIONS: 'notifications',
   BILLING: 'billing',
   BACKTEST: 'backtest',
+  EXPLANATION: 'explanation',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -18,3 +19,7 @@ export const ALL_QUEUE_NAMES: readonly QueueName[] = Object.values(QUEUE_NAMES);
 /** Backtest queue job (F-027b): API producer and worker consumer share these. */
 export const BACKTEST_RUN_JOB = 'run';
 export const backtestJobId = (runId: string): string => `backtest:${runId}`;
+
+/** Explanation queue job (F-029): the analysis worker enqueues one per new signal. */
+export const EXPLAIN_SIGNAL_JOB = 'explain';
+export const explainJobId = (signalId: string): string => `explain:${signalId}`;

@@ -64,7 +64,7 @@ Rules:
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
 | F-028 | AnalysisWorker + signal persistence (dedupe, expiry, lifecycle tracking from price) | F-019, F-026 | DONE | Duplicate candle close never creates duplicate signal | Runs each style at its finest entry-TF close (SCALP M1, DAY M5, SWING H1), 300-bar window; M1 closes drive `SignalLifecycle` |
-| F-029 | `ILlmClient` + `ClaudeClient` + SignalExplainer (grounded, price check) | F-028 | TODO | Explanation never contains a price not in the signal JSON | Needs Anthropic API key |
+| F-029 | `ILlmClient` + `ClaudeClient` + SignalExplainer (grounded, price check) | F-028 | DONE | Explanation never contains a price not in the signal JSON | Pkg `@app/llm`; worker queue `explanation` (off until owner sets ANTHROPIC_API_KEY); `PriceGuard` rejects any number not in the signal |
 | F-030 | User symbols selection with plan limit; EntitlementService | F-015, F-018 | TODO | Cannot exceed plan limit; downgrade flow | |
 | F-031 | Notifications: `INotificationChannel`, TelegramChannel (deep link), WebPushChannel (VAPID), preferences, quiet hours, queue + rate limit | F-007, F-010 | TODO | Tests with mocked transports | Needs Telegram bot token |
 | F-032 | SignalDispatcher (WebSocket + Telegram + push to entitled users) | F-028, F-030, F-031 | TODO | Only entitled users receive | |

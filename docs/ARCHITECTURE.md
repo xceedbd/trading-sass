@@ -63,6 +63,7 @@ trading-sass/
 │   ├── analysis-engine/     # pure TS detectors + signal builder (no I/O)
 │   ├── backtester/          # replays candles through analysis-engine
 │   ├── broker-gateway/      # IBrokerGateway + MetaApiGateway (+ future adapters)
+│   ├── llm/                 # ClaudeClient (ILlmClient) + SignalExplainer/PriceGuard
 │   ├── shared/              # DTOs, zod schemas, enums, constants (web + api)
 │   └── ui/                  # shared React components (later reused by mobile web)
 ├── docs/                    # SPEC, ARCHITECTURE, RESEARCH, rules, TASKS log
@@ -181,6 +182,20 @@ or AI vendor = **one new class**, no changes to services.
 - Every closed candle (M1 included) becomes one `candle.closed` job on the
   `analysis` queue, id `candle:<symbolId>:<tf>:<openTimeMs>`, so a re-poll
   never duplicates it.
+
+### AI explanations (`packages/llm`, worker `explanation` queue, F-029)
+
+- The rule engine decides; the LLM only explains. When `AnalysisService`
+  stores a new signal, `ExplanationScheduler` enqueues `explain` with id
+  `explain:<signalId>` on the `explanation` queue.
+- `SignalExplainer` sends the stored signal (levels, confluences,
+  timeframes, snapshot) as JSON to `ILlmClient` (`ClaudeClient`, official
+  SDK, `ANTHROPIC_MODEL` default `claude-opus-5-5`, server-side refusal
+  fallbacks). `PriceGuard` rejects text with any number that is not in that
+  JSON (rule numbers 1, 2, 3, 50, 100 and short timeframe labels aside); one
+  retry names the stray numbers, then the signal stays without text.
+- Written once (`explanation IS NULL` guard). Rate limits/outages retry via
+  BullMQ; refusals and ungrounded text are final. No key ⇒ queue off.
 
 ### Analysis engine (`packages/analysis-engine`)
 

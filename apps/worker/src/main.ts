@@ -1,6 +1,14 @@
 import 'reflect-metadata';
-import { LoggerFactory, QUEUE_NAMES, QueueProducer, SystemClock, WorkerRegistry } from '@app/core';
+import {
+  BullJobQueue,
+  LoggerFactory,
+  QUEUE_NAMES,
+  QueueProducer,
+  SystemClock,
+  WorkerRegistry,
+} from '@app/core';
 import { DatabaseClient } from '@app/database';
+import { ClaudeClient, SignalExplainer } from '@app/llm';
 import { CandleRepository } from '@app/market-data';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config/worker-env.js';
@@ -11,6 +19,9 @@ import { BacktestRunRepository } from './jobs/backtest/backtest-run.repository.j
 import { BacktestRunService } from './jobs/backtest/backtest-run.service.js';
 import { BillingWiring } from './jobs/billing/billing-wiring.js';
 import { BILLING_SWEEP_JOB } from './jobs/billing/billing.worker.js';
+import { ExplanationRepository } from './jobs/explanation/explanation.repository.js';
+import { ExplanationService } from './jobs/explanation/explanation.service.js';
+import { ExplanationScheduler } from './jobs/explanation/explanation.worker.js';
 import { createWorkers } from './jobs/index.js';
 import { MarketDataWiring, QueueBackfillScheduler } from './jobs/market-data/market-data-wiring.js';
 import { MARKET_POLL_JOB } from './jobs/market-data/market-data.worker.js';
@@ -57,6 +68,27 @@ async function main(): Promise<void> {
           new CandleRepository(prisma),
         );
 
+  const apiKey = config.get('ANTHROPIC_API_KEY');
+  const effort = config.get('ANTHROPIC_EFFORT');
+  const explanations =
+    prisma === null || apiKey === undefined
+      ? undefined
+      : new ExplanationService(
+          logger,
+          new ExplanationRepository(prisma),
+          new SignalExplainer(
+            new ClaudeClient({
+              apiKey,
+              model: config.get('ANTHROPIC_MODEL'),
+              ...(effort === undefined ? {} : { effort }),
+            }),
+          ),
+        );
+  if (explanations === undefined) {
+    logger.warn('DATABASE_URL or ANTHROPIC_API_KEY not set: signal explanations disabled');
+  }
+  const jobQueue = new BullJobQueue(connection);
+
   const analysisRepository = prisma === null ? null : new AnalysisRepository(prisma);
   const analysis =
     prisma === null || analysisRepository === null
@@ -66,6 +98,9 @@ async function main(): Promise<void> {
           analysisRepository,
           new CandleRepository(prisma),
           new SignalTracker(logger, analysisRepository),
+          explanations === undefined
+            ? {}
+            : { listener: new ExplanationScheduler(logger, jobQueue) },
         );
 
   const registry = new WorkerRegistry(
@@ -75,6 +110,7 @@ async function main(): Promise<void> {
       redis: connection,
       ...(backtests === undefined ? {} : { backtests }),
       ...(analysis === undefined ? {} : { analysis }),
+      ...(explanations === undefined ? {} : { explanations }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),
@@ -113,7 +149,9 @@ async function main(): Promise<void> {
     setTimeout(() => process.exit(1), 30_000).unref();
     void registry
       .stopAll()
-      .then(() => Promise.all([system.close(), billing.close(), marketDataQueue.close()]))
+      .then(() =>
+        Promise.all([system.close(), billing.close(), marketDataQueue.close(), jobQueue.close()]),
+      )
       .then(() => prisma?.$disconnect())
       .then(() => connection.quit())
       .then(() => process.exit(0));
