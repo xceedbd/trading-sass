@@ -59,4 +59,35 @@ export class UserRepository extends BaseRepository<
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.prisma.user.update({ where: { id }, data: { passwordHash } });
   }
+
+  /** Stores a new (encrypted) TOTP secret; 2FA stays off until a code confirms it. */
+  async setPendingTwoFactor(id: string, encryptedSecret: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id },
+      data: { twoFactorSecret: encryptedSecret, twoFactorEnabled: false, twoFactorLastStep: null },
+    });
+  }
+
+  async enableTwoFactor(id: string, step: number): Promise<User> {
+    return this.prisma.user.update({
+      where: { id },
+      data: { twoFactorEnabled: true, twoFactorLastStep: step },
+    });
+  }
+
+  async disableTwoFactor(id: string): Promise<User> {
+    return this.prisma.user.update({
+      where: { id },
+      data: { twoFactorEnabled: false, twoFactorSecret: null, twoFactorLastStep: null },
+    });
+  }
+
+  /** Records a used TOTP step. False if this or a later step was already used (replay). */
+  async claimTotpStep(id: string, step: number): Promise<boolean> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id, OR: [{ twoFactorLastStep: null }, { twoFactorLastStep: { lt: step } }] },
+      data: { twoFactorLastStep: step },
+    });
+    return count === 1;
+  }
 }

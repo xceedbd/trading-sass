@@ -4,6 +4,7 @@ import 'reflect-metadata';
 export const PACKAGE_NAME = '@app/core';
 
 export * from './config/index.js';
+export * from './crypto/index.js';
 export * from './di/index.js';
 export * from './errors/index.js';
 export * from './events/index.js';

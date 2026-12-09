@@ -1,8 +1,10 @@
 import {
+  disableTwoFactorSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  totpCodeSchema,
   verifyEmailSchema,
 } from '@app/shared';
 import { z } from 'zod';
@@ -60,7 +62,7 @@ export const registerAuthDocs = (docs: ApiDocs): void => {
       request: { body: json(loginSchema) },
       responses: {
         200: { description: cookieNote, content: { 'application/json': { schema: session } } },
-        401: error('INVALID_CREDENTIALS or TWO_FACTOR_REQUIRED'),
+        401: error('INVALID_CREDENTIALS, or TWO_FACTOR_REQUIRED (send totpCode)'),
         403: error('Account disabled (ACCOUNT_DISABLED)'),
         429: error('Too many attempts'),
       },
@@ -125,6 +127,44 @@ export const registerAuthDocs = (docs: ApiDocs): void => {
       responses: {
         200: { description: 'Password changed', content: ok(z.object({ reset: z.boolean() })) },
         400: error('Invalid or expired token (INVALID_TOKEN)'),
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/2fa/setup',
+      summary: 'Start 2FA: new TOTP secret and otpauth:// link (show as QR code)',
+      description: 'Two-factor stays off until /auth/2fa/enable confirms a code.',
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: {
+          description: 'Secret for the authenticator app',
+          content: ok(z.object({ secret: z.string(), otpauthUrl: z.string() })),
+        },
+        409: error('2FA already on'),
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/2fa/enable',
+      summary: 'Turn 2FA on with the first code from the app',
+      security: [{ bearerAuth: [] }],
+      request: { body: json(totpCodeSchema) },
+      responses: {
+        200: { description: 'Updated user', content: ok(user) },
+        401: error('Wrong code (TWO_FACTOR_REQUIRED)'),
+        409: error('Already on, or setup not started'),
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/2fa/disable',
+      summary: 'Turn 2FA off (needs password and a current code)',
+      security: [{ bearerAuth: [] }],
+      request: { body: json(disableTwoFactorSchema) },
+      responses: {
+        200: { description: 'Updated user', content: ok(user) },
+        401: error('Wrong password or code'),
+        409: error('2FA is off'),
       },
     },
   ];

@@ -18,6 +18,7 @@ export const TEST_ENV = {
   JWT_ACCESS_SECRET: 'test-access-secret-0123456789abcdef0123456789',
   AUTH_TOKEN_SECRET: 'test-token-secret-0123456789abcdef0123456789',
   AUTH_RATE_LIMIT_MAX: '1000',
+  ENCRYPTION_KEY: '0123456789abcdef'.repeat(4),
 };
 
 export class FakeCheck implements IHealthCheck {
