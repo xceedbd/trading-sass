@@ -13,7 +13,16 @@ describe('DatabaseClient.toPoolConfig', () => {
       database: 'trading_sass',
       connectionLimit: 10,
       timezone: 'Z',
+      ssl: false,
+      allowPublicKeyRetrieval: true,
     });
+  });
+
+  it('uses TLS instead of public key retrieval when the URL sets ssl=true', () => {
+    const cfg = DatabaseClient.toPoolConfig({ url: 'mysql://u:p@h/db?ssl=true' });
+    expect(cfg.ssl).toBe(true);
+    expect(cfg.allowPublicKeyRetrieval).toBe(false);
+    expect(cfg.database).toBe('db');
   });
 
   it('defaults the port and accepts a pool size', () => {

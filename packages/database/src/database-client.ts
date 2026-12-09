@@ -24,7 +24,14 @@ export class DatabaseClient {
     });
   }
 
-  /** Converts a `mysql://` URL into mariadb pool settings (UTC, decimals as strings). */
+  /**
+   * Converts a `mysql://` URL into mariadb pool settings (UTC).
+   *
+   * MySQL 8 authenticates with `caching_sha2_password`. Without TLS, the
+   * first login after a server restart needs the server's RSA key, so
+   * `allowPublicKeyRetrieval` is on unless the URL asks for TLS
+   * (`?ssl=true`, recommended in production), where it isn't needed.
+   */
   static toPoolConfig(options: DatabaseClientOptions): {
     host: string;
     port: number;
@@ -33,11 +40,14 @@ export class DatabaseClient {
     database: string;
     connectionLimit: number;
     timezone: string;
+    ssl: boolean;
+    allowPublicKeyRetrieval: boolean;
   } {
     const url = new URL(options.url);
     if (url.protocol !== 'mysql:' && url.protocol !== 'mariadb:') {
       throw new Error(`Unsupported database URL protocol: ${url.protocol}`);
     }
+    const ssl = url.searchParams.get('ssl') === 'true';
     return {
       host: url.hostname,
       port: url.port === '' ? 3306 : Number(url.port),
@@ -46,6 +56,8 @@ export class DatabaseClient {
       database: url.pathname.replace(/^\//, ''),
       connectionLimit: options.connectionLimit ?? 10,
       timezone: 'Z',
+      ssl,
+      allowPublicKeyRetrieval: !ssl,
     };
   }
 }
