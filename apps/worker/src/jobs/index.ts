@@ -1,5 +1,6 @@
 import type { IClock, IManagedWorker, Logger } from '@app/core';
 import type { Redis } from 'ioredis';
+import { AnalysisWorker, type ICandleClosedHandler } from './analysis/analysis.worker.js';
 import { BacktestWorker, type IBacktestExecutor } from './backtest/backtest.worker.js';
 import { BillingWorker, type ISubscriptionSweeper } from './billing/billing.worker.js';
 import {
@@ -20,6 +21,8 @@ export interface WorkerDeps {
   marketData?: { feed: IMarketFeed; scheduler: IBackfillScheduler };
   /** Present when DATABASE_URL is set. */
   backtests?: IBacktestExecutor;
+  /** Present when DATABASE_URL is set. */
+  analysis?: ICandleClosedHandler;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -39,4 +42,5 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
         ),
       ]),
   ...(deps.backtests === undefined ? [] : [new BacktestWorker(deps.logger, deps.backtests)]),
+  ...(deps.analysis === undefined ? [] : [new AnalysisWorker(deps.logger, deps.analysis)]),
 ];

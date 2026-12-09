@@ -41,3 +41,4 @@ export * from './pipeline/scenario-builder.js';
 export * from './pipeline/confluence-scorer.js';
 export * from './pipeline/signal-builder.js';
 export * from './pipeline/style-pipeline.js';
+export * from './pipeline/signal-lifecycle.js';

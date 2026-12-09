@@ -3,23 +3,13 @@ import { BacktestRunner, MetricsCalculator, type BacktestTrade } from '@app/back
 import type { IClock, Logger } from '@app/core';
 import { STYLE_TIMEFRAMES, TIMEFRAME_MINUTES, type Timeframe } from '@app/shared';
 import { z } from 'zod';
+import type { ICandleSource } from '../candle-source.js';
+export type { ICandleSource } from '../candle-source.js';
 import type {
   BacktestRunJob,
   BacktestSymbol,
   BacktestTradeRow,
 } from './backtest-run.repository.js';
-
-/** Candle store (CandleRepository from @app/market-data in production). */
-export interface ICandleSource {
-  range(
-    symbolId: string,
-    timeframe: Timeframe,
-    from: Date,
-    to: Date,
-  ): Promise<
-    { time: Date; open: string; high: string; low: string; close: string; volume: number }[]
-  >;
-}
 
 /** What the service needs from the run store (BacktestRunRepository). */
 export interface IBacktestRunStore {

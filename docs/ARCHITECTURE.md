@@ -135,7 +135,7 @@ export class SignalService extends BaseService {
 | `broker-accounts` | `BrokerAccountService`, `IBrokerGateway` | connect/disconnect, status, balance |
 | `symbols` | `SymbolsService`, `SymbolsRepository`, `SymbolMapsRepository`, `SymbolMapper` | `GET /symbols` (active, public); admin `GET /symbols/admin` (with maps), `POST`, `PATCH /:id` (name fixed), `DELETE /:id` (hide), `GET/PUT /:id/maps` (one row per broker server), `DELETE /:id/maps/:mapId`; `specFor(symbolId, brokerServer)` gives the broker symbol + lot rules (platform name and 0.01 lots when unmapped) |
 | `market-data` | `CandleRepository`, `CandleAggregator`, `MarketFeedService` | M1 ingest, resample all TFs |
-| `analysis` | `AnalysisOrchestrator` (calls `packages/analysis-engine`) | runs on candle-close events |
+| `analysis` (worker, F-028) | `AnalysisWorker` → `AnalysisService`, `SignalTracker`, `AnalysisRepository` (`apps/worker/src/jobs/analysis`) | on each `candle.closed` job: an M1 close moves open signals through `SignalLifecycle` (PENDING → TRIGGERED → TP1_HIT → TP_HIT/BREAKEVEN/SL_HIT, EXPIRED; result in R); the close of a style's finest entry TF (SCALP M1, DAY M5, SWING H1) runs that style's active engine config on the last 300 closed bars per TF (same as the backtester) and stores the signal + analysis snapshot; unique `dedupeKey` ⇒ a re-delivered close never duplicates |
 | `signals` | `SignalService`, `SignalExplainer` (`ILlmClient` → `ClaudeClient`) | stores signals + AI text |
 | `trading` | `OrderService`, `RiskManager`, `PositionSizer`, `TradeManager`, `DailyLossGuard` | manual + auto |
 | `notifications` | `NotificationService`, `INotificationChannel` → `TelegramChannel`, `WebPushChannel` | user preferences |

@@ -17,6 +17,36 @@ Template:
 
 ---
 
+## 2026-12-09 · F-028 · AnalysisWorker, signal persistence and lifecycle
+- Status: DONE
+- What changed: engine `SignalLifecycle` (pure lifecycle state machine +
+  result in R), now also used by the backtester's `TradeSimulator`; worker
+  `jobs/analysis` (`AnalysisRepository`, `AnalysisService`,
+  `SignalTracker`, `AnalysisWorker` on the `analysis` queue, enabled with
+  DATABASE_URL); shared `jobs/candle-source.ts`.
+- Tests: 4 engine lifecycle tests; worker: decision timeframes, unknown
+  symbol, job validation/registration, and MySQL flows: no signal before
+  the CHoCH, one signal at its close (exact levels, snapshot, expiry), a
+  repeated close and a bypassed open-signal check never duplicate (unique
+  dedupe key), M1 closes move PENDING → TRIGGERED → TP1_HIT → TP_HIT with
+  +3.85R and closed signals stop being tracked.
+- Decisions: each style runs at the close of its finest entry timeframe
+  (SCALP M1, DAY M5, SWING H1) on the last 300 closed bars per timeframe,
+  the same window and code as the backtester. Live spread is not known yet
+  ⇒ 0 (no spread filter / SL widening until the broker feed gives it).
+  Lifecycle is tracked on M1 closes (the backtester defaults to the finest
+  entry timeframe; pass `executionTimeframe: 'M1'` for the same
+  granularity). Status moves use `updateMany where status = previous` so a
+  late job can't overwrite a newer state. Only active symbols get new
+  signals; open signals of a deactivated symbol keep being tracked. The
+  snapshot stores bias, POI, trigger, target and RR (enough for the AI
+  explanation and chart replay; full detector output is recomputable from
+  candles + config version).
+- Follow-ups: F-029 explanation and F-032 dispatch hook onto "signal
+  created"; INVALIDATED (close beyond the POI before entry) is unreachable
+  with a limit entry and is not set.
+- PR / commit: F-028 PR
+
 ## 2026-12-09 · F-027b · Backtest runs (queue, worker, admin API)
 - Status: DONE
 - What changed: core `QUEUE_NAMES.BACKTEST`, `IJobQueue` (`TOKENS.JobQueue`:
