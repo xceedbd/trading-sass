@@ -71,7 +71,13 @@ export interface TradeDto {
   stopLoss: string;
   takeProfit: string;
   status: TradeStatus;
+  /** Gross profit (decimal string) once closed; commission and swap separate. */
   profit: string | null;
+  commission: string | null;
+  swap: string | null;
+  closePrice: string | null;
+  /** When the SL was moved to break-even (after 1:2). */
+  breakevenAt: string | null;
   errorMessage: string | null;
   createdAt: string;
   openedAt: string | null;
