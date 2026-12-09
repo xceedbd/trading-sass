@@ -62,6 +62,18 @@ export const registerBillingDocs = (docs: ApiDocs): void => {
   });
   registry.registerPath({
     method: 'get',
+    path: '/billing/invoices/{id}',
+    tags: ['billing'],
+    summary: 'One of the caller’s invoices (status for the payment page)',
+    security: auth,
+    request: { params: z.object({ id: z.string() }) },
+    responses: {
+      200: { description: 'Invoice', content: ok(invoice) },
+      404: error('No such invoice for this user'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/billing/subscription',
     tags: ['billing'],
     summary: 'The caller’s current subscription (null when none)',

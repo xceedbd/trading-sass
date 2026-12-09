@@ -34,6 +34,7 @@ describe('billing without payment keys', () => {
       .send({ payment_id: 1 });
     expect(webhook.status).toBe(503);
     expect(webhook.body.error.code).toBe('PAYMENTS_UNAVAILABLE');
+    expect(webhook.body.error.message).toContain('Payments are not available yet');
   });
 });
 
@@ -148,6 +149,16 @@ describe.runIf(Boolean(dbUrl))('billing API with MySQL', () => {
       .get('/api/v1/billing/invoices')
       .set('Authorization', `Bearer ${user.token}`);
     expect(list.body.data).toHaveLength(1);
+
+    const one = await request(app)
+      .get(`/api/v1/billing/invoices/${String(first.body.data.id)}`)
+      .set('Authorization', `Bearer ${user.token}`);
+    expect(one.body.data).toMatchObject({ id: first.body.data.id, status: 'WAITING' });
+    const stranger = await signup();
+    const hidden = await request(app)
+      .get(`/api/v1/billing/invoices/${String(first.body.data.id)}`)
+      .set('Authorization', `Bearer ${stranger.token}`);
+    expect(hidden.status).toBe(404);
   });
 
   it('unknown plans are 404 and missing consents block checkout', async () => {

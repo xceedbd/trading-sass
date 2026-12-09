@@ -10,16 +10,22 @@
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "clean": "rm -rf .next .turbo coverage"
+    "clean": "rm -rf .next .turbo coverage",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
+    "@app/ui": "workspace:*",
+    "@hookform/resolvers": "^7.0.12",
     "@tanstack/react-query": "^5.108.7",
     "next": "^16.5.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

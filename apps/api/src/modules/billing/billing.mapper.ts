@@ -1,18 +1,7 @@
 import { SubscriptionLifecycle } from '@app/billing';
 import type { Invoice, Plan, Subscription } from '@app/database';
+import type { InvoiceDto, SubscriptionDto } from '@app/shared';
 import { PlanMapper } from '../plans/index.js';
-
-export interface InvoiceDto {
-  id: string;
-  planId: string;
-  status: Invoice['status'];
-  amountUsd: string;
-  payCurrency: string | null;
-  paymentUrl: string | null;
-  periodDays: number;
-  createdAt: string;
-  paidAt: string | null;
-}
 
 export class BillingMapper {
   static invoice(invoice: Invoice): InvoiceDto {
@@ -29,7 +18,7 @@ export class BillingMapper {
     };
   }
 
-  static subscription(sub: (Subscription & { plan: Plan }) | null) {
+  static subscription(sub: (Subscription & { plan: Plan }) | null): SubscriptionDto | null {
     if (sub === null) return null;
     return {
       id: sub.id,

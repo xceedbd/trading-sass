@@ -1,6 +1,6 @@
 import { SIGNAL_RULES, TRADING_STYLES } from '@app/shared';
 import { ApiStatus } from '@/components/api-status';
-import { publicConfig } from '@/lib/config';
+import Link from 'next/link';
 
 const STYLE_LABELS: Record<(typeof TRADING_STYLES)[number], string> = {
   SCALP: 'Scalping',
@@ -10,11 +10,10 @@ const STYLE_LABELS: Record<(typeof TRADING_STYLES)[number], string> = {
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-10 px-6 py-16">
-      <header className="flex items-center justify-between">
-        <span className="text-lg font-semibold">{publicConfig.appName}</span>
+    <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-16">
+      <div className="flex justify-end">
         <ApiStatus />
-      </header>
+      </div>
 
       <section className="flex flex-col gap-4">
         <h1 className="text-4xl font-bold tracking-tight">
@@ -27,6 +26,15 @@ export default function HomePage() {
           MT4/MT5 account.
         </p>
       </section>
+
+      <div>
+        <Link
+          href="/pricing"
+          className="inline-flex rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-brand/90"
+        >
+          See plans and pricing
+        </Link>
+      </div>
 
       <section className="grid gap-4 sm:grid-cols-3">
         {TRADING_STYLES.map((style) => (

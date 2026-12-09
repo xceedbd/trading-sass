@@ -177,6 +177,20 @@ class composed from detectors + `StyleConfig`. Rules are in
   pick symbols → risk settings → alerts), dashboard, signal detail with chart
   + AI explanation, trades/history, settings, admin area.
 - Service worker for Web Push; PWA manifest (needed for iOS push).
+- **Session (F-016):** `SessionManager` (`@/lib/auth`) keeps the access token
+  in memory only; the refresh token stays in the API's httpOnly cookie. Page
+  load calls `session.restore()`; any 401 triggers one shared refresh and the
+  request is retried once (`ApiClient` `refreshSession` option). Components
+  read the session with `useSession()`; protected pages wrap content in
+  `<RequireAuth>` (redirects to `/login?next=…`, same-site paths only).
+- **Routes so far:** `/login`, `/register`, `/verify-email`,
+  `/forgot-password`, `/reset-password`, `/pricing`, `/checkout/[code]`,
+  `/billing`, `/billing/invoices/[id]` (polls every 10 s until paid).
+- **Shared UI:** `packages/ui` (`@app/ui`): `Button`, `TextField`,
+  `CheckboxField`, `SelectField`, `Card`, `Alert`, `Badge`, `Spinner`, `cx`.
+  Tailwind scans it via `@source` in `globals.css`.
+- **E2E:** Playwright (`apps/web/e2e`, `pnpm --filter @app/web e2e`) runs
+  against the production build with the API faked per test (`FakeApi`).
 
 ---
 

@@ -65,7 +65,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # Apply migrations once up front, so parallel test packages never race on it.
+      # Apply migrations once up front (tests run one package at a time).
       - name: Migrate test database
         run: pnpm db:deploy
         env:
@@ -76,3 +76,18 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Browser tests run against the web production build; the API is faked per test.
+      - name: Install Playwright browser
+        run: pnpm --filter @app/web exec playwright install --with-deps chromium
+
+      - name: E2E (web)
+        run: pnpm --filter @app/web e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

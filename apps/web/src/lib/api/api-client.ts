@@ -23,14 +23,21 @@ export class ApiClientError extends Error {
 export interface ApiClientOptions {
   baseUrl: string;
   fetchFn?: typeof fetch;
-  /** Returns the current access token (set by the auth layer in F-010). */
+  /** Returns the current access token (kept in memory by `SessionManager`). */
   getAccessToken?: () => string | null;
+  /**
+   * Called once when a request answers 401; resolves true when a new access
+   * token was obtained, and the request is then retried once.
+   */
+  refreshSession?: () => Promise<boolean>;
 }
 
 interface RequestOptions {
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   signal?: AbortSignal;
+  /** Do not try a token refresh on 401 (auth endpoints themselves). */
+  skipRefresh?: boolean;
 }
 
 /**
@@ -42,11 +49,13 @@ export abstract class ApiClient {
   private readonly baseUrl: string;
   private readonly fetchFn: typeof fetch;
   private readonly getAccessToken: () => string | null;
+  private readonly refreshSession: (() => Promise<boolean>) | undefined;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
     this.getAccessToken = options.getAccessToken ?? (() => null);
+    this.refreshSession = options.refreshSession;
   }
 
   protected get<T>(path: string, options: Omit<RequestOptions, 'body'> = {}): Promise<T> {
@@ -86,6 +95,24 @@ export abstract class ApiClient {
 
   /** Typed by the protected helpers; the server's envelope is trusted for shape. */
   private async request(
+    method: HttpMethod,
+    path: string,
+    options: RequestOptions,
+  ): Promise<{ data: unknown; meta?: PaginationMeta }> {
+    try {
+      return await this.send(method, path, options);
+    } catch (error) {
+      const canRefresh =
+        error instanceof ApiClientError &&
+        error.isUnauthorized &&
+        options.skipRefresh !== true &&
+        this.refreshSession !== undefined;
+      if (!canRefresh || !(await this.refreshSession())) throw error;
+      return this.send(method, path, options);
+    }
+  }
+
+  private async send(
     method: HttpMethod,
     path: string,
     options: RequestOptions,
