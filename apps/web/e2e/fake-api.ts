@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { FakeNotifications } from './fake-notifications';
+import { FakeSignals } from './fake-signals';
 
 /** Must match NEXT_PUBLIC_API_URL baked into the build (default below). */
 export const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000/api/v1';
@@ -55,6 +56,7 @@ export class FakeApi {
   private invoice: Record<string, unknown> | null = null;
   private mySymbols: { symbolId: string; styles: string[] }[] = [];
   readonly notifications: FakeNotifications;
+  readonly signals = new FakeSignals();
   private readonly symbols: FakeSymbol[] = [
     {
       id: 'sym_xau',
@@ -91,6 +93,9 @@ export class FakeApi {
 
   async install(page: Page): Promise<void> {
     await page.route(`${API_URL}/**`, (route) => this.handle(route));
+    await page.routeWebSocket(/\/api\/v1\/live\//, (ws) => {
+      this.signals.onSocket(ws);
+    });
   }
 
   private async handle(route: Route): Promise<void> {
@@ -153,6 +158,8 @@ export class FakeApi {
     if (admin !== null) return admin;
 
     if (path === '/me/symbols') return this.mySymbolsResponse(method, body);
+    const signals = this.signals.respond(method, path);
+    if (signals !== null) return signals;
     const notifications = this.notifications.respond(method, path, body);
     if (notifications !== null) return notifications;
     if (path === '/consents/eligibility') {

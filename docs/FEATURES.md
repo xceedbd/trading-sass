@@ -69,7 +69,7 @@ Rules:
 | F-031 | Notifications: `INotificationChannel`, TelegramChannel (deep link), WebPushChannel (VAPID), preferences, quiet hours, queue + rate limit | F-007, F-010 | DONE | Tests with mocked transports | Pkg `@app/notifications` (`Notifier`, `NotificationSender`, `NotificationPolicy`, `QuietHours`); worker queue `notifications` (25/s limiter); API `/notifications/*` incl. Telegram webhook. Live check pending owner bot token + VAPID keys |
 | F-031b | Web: alert settings page (preferences, quiet hours, Connect Telegram button) + service worker / push subscribe | F-031, F-016 | DONE | E2E: settings saved; push subscribe posts the subscription | `/settings/alerts`, `NotificationsApi`, `PushRegistrar`, `public/sw.js`; E2E fakes PushManager (headless Chromium has no push service) |
 | F-032 | SignalDispatcher (WebSocket + Telegram + push to entitled users) | F-028, F-030, F-031 | DONE | Only entitled users receive | Worker queue `signal-dispatch` (`dispatch:<signalId>`) → `Notifier` per entitled user + Redis `live:events`; API Socket.IO at `/api/v1/live` (access token in `auth.token`, room per user). Auto-trade enqueue left to F-037 |
-| F-033 | Web: dashboard, signals list, signal detail with Lightweight Charts overlays + AI explanation, stats | F-032, F-008 | TODO | E2E: signal appears live | |
+| F-033 | Web: dashboard, signals list, signal detail with Lightweight Charts overlays + AI explanation, stats | F-032, F-008 | DONE | E2E: signal appears live | API `/signals` (list, stats, detail, candles; plan-scoped, 404 outside it); web `/signals` (stats, list, live via `LiveClient`) + `/signals/[id]` (chart levels, confluences, explanation); login lands on `/signals` |
 
 ## Phase 4 – Trading
 

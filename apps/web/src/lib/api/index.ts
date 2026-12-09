@@ -1,4 +1,5 @@
 import { SessionManager } from '../auth/session-manager';
+import { LiveClient } from '../live/live-client';
 import { publicConfig } from '../config';
 import type { ApiClientOptions } from './api-client';
 import { AuthApi } from './auth-api';
@@ -8,6 +9,7 @@ import { HealthApi } from './health-api';
 import { MySymbolsApi } from './my-symbols-api';
 import { NotificationsApi } from './notifications-api';
 import { PlansApi } from './plans-api';
+import { SignalsApi } from './signals-api';
 import { SymbolsApi } from './symbols-api';
 
 export * from './api-client';
@@ -18,6 +20,7 @@ export * from './health-api';
 export * from './my-symbols-api';
 export * from './notifications-api';
 export * from './plans-api';
+export * from './signals-api';
 export * from './symbols-api';
 
 /** The browser session (access token in memory, refresh token in an httpOnly cookie). */
@@ -39,6 +42,14 @@ export const api = {
   symbols: new SymbolsApi(options),
   mySymbols: new MySymbolsApi(options),
   notifications: new NotificationsApi(options),
+  signals: new SignalsApi(options),
 } as const;
 
 session.attach(api.auth);
+
+/** Live events (one socket per tab, opened by the first subscriber). */
+export const live = new LiveClient({
+  apiUrl: publicConfig.apiUrl,
+  getAccessToken: () => session.accessToken,
+  refreshSession: () => session.refresh(),
+});
