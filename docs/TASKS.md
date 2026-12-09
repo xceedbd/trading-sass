@@ -17,6 +17,24 @@ Template:
 
 ---
 
+## 2026-12-09 · F-009 · CI on GitHub Actions
+- Status: DONE
+- What changed: `.github/workflows/ci.yml` runs on every PR and push to
+  `main`: MySQL 8.4 + Redis 7.4 services, `pnpm install --frozen-lockfile`,
+  format:check, lint, typecheck, `db:deploy` on the test DB, test (with
+  `TEST_DATABASE_URL` / `TEST_REDIS_URL`, so integration tests run), build.
+  `DatabaseClient.toPoolConfig` now sets `allowPublicKeyRetrieval` (or TLS
+  with `?ssl=true` in the URL).
+- Tests: new `toPoolConfig` TLS test. The first CI run caught a real bug:
+  with MySQL 8's `caching_sha2_password`, the mariadb driver can't log in
+  until the server has cached the password (cold server, no TLS), so health
+  returned 503. Reproduced locally with `FLUSH PRIVILEGES`, fixed, verified.
+- Decisions: migrations run in a CI step before tests, so parallel test
+  packages never race on them. Production should use `?ssl=true`.
+- Follow-ups / open questions: check Prisma CLI accepts the `ssl` URL param
+  when deploying to production. Next: F-010 auth.
+- PR / commit: F-009 PR #10
+
 ## 2026-12-09 · F-008 · Web skeleton (`apps/web`)
 - Status: DONE
 - What changed: `@app/web` on Next.js 16.5 (App Router, Turbopack,
