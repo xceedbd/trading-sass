@@ -79,8 +79,10 @@ docs/                   spec, architecture, rules, tracker, task log
     and annotate nothing for declarations (apps build with `declaration: false`).
     Tests build the app with `buildTestApp()` from `src/__tests__/test-app.ts`.
 14. Frontend: API access only through `ApiClient` subclasses in
-    `apps/web/src/lib/api/`; reusable UI in `packages/ui`; Tailwind only (no
-    other CSS frameworks).
+    `apps/web/src/lib/api/` (instances in `api` from `@/lib/api`); server
+    state via TanStack Query; reusable UI in `packages/ui`; Tailwind only
+    (theme tokens in `src/app/globals.css`, no other CSS frameworks).
+    `next-env.d.ts` is generated (`next typegen` runs in `typecheck`).
 15. Workers: one `BaseWorker` subclass per queue (names in core
     `QUEUE_NAMES`), registered in `apps/worker/src/jobs/index.ts`. Producers
     use `QueueProducer` with a deterministic `jobId` for anything that must
@@ -104,6 +106,7 @@ TEST_DATABASE_URL=mysql://trading:trading@127.0.0.1:3306/trading_sass_test TEST_
 pnpm dev                      # all apps (turbo)
 pnpm --filter @app/api dev    # API on :4000 (tsx watch, reads root .env)
 pnpm --filter @app/worker dev # BullMQ workers (WORKER_QUEUES selects queues)
+pnpm --filter @app/web dev    # Next.js on :3000 (NEXT_PUBLIC_API_URL)
 pnpm lint && pnpm typecheck && pnpm test
 pnpm format            # prettier --write (format:check in CI)
 pnpm --filter @app/analysis-engine test

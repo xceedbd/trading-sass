@@ -8,3 +8,4 @@ packages/database/prisma/migrations
 # Hand-written docs: keep their layout
 *.md
 **/generated/
+**/next-env.d.ts
