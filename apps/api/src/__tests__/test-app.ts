@@ -50,6 +50,7 @@ export interface TestAppOptions {
   paymentGateway?: IPaymentGateway;
   /** Defaults to a fresh RecordingJobQueue. */
   jobQueue?: IJobQueue;
+  telegramFetch?: typeof fetch;
 }
 
 /** Placeholder client: connects lazily, so tests that never query never need MySQL. */
@@ -68,6 +69,7 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
     mailer: options.mailer ?? new RecordingMailer(),
     jobQueue: options.jobQueue ?? new RecordingJobQueue(),
     ...(options.paymentGateway === undefined ? {} : { paymentGateway: options.paymentGateway }),
+    ...(options.telegramFetch === undefined ? {} : { telegramFetch: options.telegramFetch }),
   });
   return AppFactory.create(container, createModules());
 }

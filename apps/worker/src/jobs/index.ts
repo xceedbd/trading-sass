@@ -8,6 +8,10 @@ import {
   type ISignalExplanationHandler,
 } from './explanation/explanation.worker.js';
 import {
+  NotificationsWorker,
+  type INotificationDelivery,
+} from './notifications/notifications.worker.js';
+import {
   MarketDataWorker,
   type IBackfillScheduler,
   type IMarketFeed,
@@ -29,6 +33,8 @@ export interface WorkerDeps {
   analysis?: ICandleClosedHandler;
   /** Present when the database and ANTHROPIC_API_KEY are set. */
   explanations?: ISignalExplanationHandler;
+  /** Present when DATABASE_URL is set. */
+  notifications?: INotificationDelivery;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -52,4 +58,7 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
   ...(deps.explanations === undefined
     ? []
     : [new ExplanationWorker(deps.logger, deps.explanations)]),
+  ...(deps.notifications === undefined
+    ? []
+    : [new NotificationsWorker(deps.logger, deps.notifications)]),
 ];

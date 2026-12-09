@@ -17,6 +17,7 @@
     "@app/billing": "workspace:*",
     "@app/core": "workspace:*",
     "@app/database": "workspace:*",
+    "@app/notifications": "workspace:*",
     "@app/payment-gateway": "workspace:*",
     "@app/shared": "workspace:*",
     "@asteasolutions/zod-to-openapi": "^9.1.0",

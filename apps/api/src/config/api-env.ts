@@ -49,6 +49,19 @@ export const apiEnvSchema = baseEnvSchema.extend({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  // --- Alerts (F-031). Telegram linking needs all three; push needs the public key. ---
+  TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
+  /** Bot username without @, for t.me deep links. */
+  TELEGRAM_BOT_USERNAME: z
+    .string()
+    .regex(/^[A-Za-z0-9_]{5,32}$/, 'Bot username without @')
+    .optional(),
+  /** Sent by Telegram in X-Telegram-Bot-Api-Secret-Token (set with setWebhook). */
+  TELEGRAM_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{16,256}$/, '16-256 chars: letters, digits, _ and -')
+    .optional(),
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
   /** Stricter limit for login/register/password endpoints, per IP. */
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),

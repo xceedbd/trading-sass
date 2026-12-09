@@ -23,3 +23,7 @@ export const backtestJobId = (runId: string): string => `backtest:${runId}`;
 /** Explanation queue job (F-029): the analysis worker enqueues one per new signal. */
 export const EXPLAIN_SIGNAL_JOB = 'explain';
 export const explainJobId = (signalId: string): string => `explain:${signalId}`;
+
+/** Notifications queue job (F-031): one per stored notification row. */
+export const SEND_NOTIFICATION_JOB = 'send';
+export const notificationJobId = (notificationId: string): string => `notify:${notificationId}`;
