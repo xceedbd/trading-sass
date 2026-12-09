@@ -167,6 +167,20 @@ or AI vendor = **one new class**, no changes to services.
   `current-price` with `keepSubscription`; a WebSocket stream can replace it
   behind the same API).
 
+### Market data (`packages/market-data`, worker `market-data` queue)
+
+- `MarketFeedService.backfill` loads broker M1/H1/D1 history from the feed
+  account (`IBrokerGateway.getCandles`, paging back 1000 at a time) and
+  resamples the rest; `poll` (every `MARKET_POLL_INTERVAL_MS`) stores new
+  closed M1 candles and `CandleCloser` closes higher timeframes.
+- Each timeframe is built from the nearest lower one it nests in
+  (M2–M30 and H1 from M1, H4–D1 from H1, W1/MN1 from D1) by
+  `CandleResampler`; `TimeBuckets` aligns buckets to the broker's server
+  midnight (`FEED_SERVER_OFFSET_MINUTES`) and MT weeks (Sunday).
+- Every closed candle (M1 included) becomes one `candle.closed` job on the
+  `analysis` queue, id `candle:<symbolId>:<tf>:<openTimeMs>`, so a re-poll
+  never duplicates it.
+
 ### Analysis engine (`packages/analysis-engine`)
 
 Pure, synchronous, no database or network ⇒ same code in live trading,

@@ -172,12 +172,18 @@ importers:
       '@app/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@app/broker-gateway':
+        specifier: workspace:*
+        version: link:../../packages/broker-gateway
       '@app/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@app/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@app/market-data':
+        specifier: workspace:*
+        version: link:../../packages/market-data
       '@app/payment-gateway':
         specifier: workspace:*
         version: link:../../packages/payment-gateway
@@ -294,6 +300,24 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+
+  packages/market-data:
+    dependencies:
+      '@app/broker-gateway':
+        specifier: workspace:*
+        version: link:../broker-gateway
+      '@app/core':
+        specifier: workspace:*
+        version: link:../core
+      '@app/database':
+        specifier: workspace:*
+        version: link:../database
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/payment-gateway:
     dependencies:

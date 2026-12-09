@@ -1,6 +1,11 @@
 import type { IClock, IManagedWorker, Logger } from '@app/core';
 import type { Redis } from 'ioredis';
 import { BillingWorker, type ISubscriptionSweeper } from './billing/billing.worker.js';
+import {
+  MarketDataWorker,
+  type IBackfillScheduler,
+  type IMarketFeed,
+} from './market-data/market-data.worker.js';
 import { HeartbeatWorker } from './system/heartbeat.worker.js';
 import { RedisHeartbeatStore } from './system/redis-heartbeat-store.js';
 
@@ -10,6 +15,8 @@ export interface WorkerDeps {
   redis: Redis;
   /** Present when DATABASE_URL is set. */
   billingSweeper?: ISubscriptionSweeper;
+  /** Present when the database and the feed account are configured. */
+  marketData?: { feed: IMarketFeed; scheduler: IBackfillScheduler };
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -18,4 +25,14 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
   ...(deps.billingSweeper === undefined
     ? []
     : [new BillingWorker(deps.logger, deps.clock, deps.billingSweeper)]),
+  ...(deps.marketData === undefined
+    ? []
+    : [
+        new MarketDataWorker(
+          deps.logger,
+          deps.clock,
+          deps.marketData.feed,
+          deps.marketData.scheduler,
+        ),
+      ]),
 ];

@@ -29,6 +29,19 @@ export const workerEnvSchema = baseEnvSchema.extend({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  /** Market data (F-019): MetaApi token + the owner's feed account; without both the queue is off. */
+  METAAPI_TOKEN: z.string().min(1).optional(),
+  METAAPI_FEED_ACCOUNT_ID: z.string().min(1).optional(),
+  /** Feed broker server time minus UTC in minutes (whole hours); sets D1/W1/MN1 boundaries. */
+  FEED_SERVER_OFFSET_MINUTES: z.coerce
+    .number()
+    .int()
+    .refine((v) => v % 60 === 0 && Math.abs(v) <= 840, 'Whole hours between -840 and 840')
+    .default(0),
+  MARKET_POLL_INTERVAL_MS: z.coerce.number().int().min(1_000).default(5_000),
+  BACKFILL_M1_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+  BACKFILL_H1_DAYS: z.coerce.number().int().min(1).max(3_650).default(365),
+  BACKFILL_D1_DAYS: z.coerce.number().int().min(1).max(10_000).default(3_650),
 });
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

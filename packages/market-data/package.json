@@ -1,0 +1,31 @@
+{
+  "name": "@app/market-data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Candles: history backfill, live M1 ingest from the feed account, resampling to every timeframe.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --no-file-parallelism",
+    "clean": "rm -rf dist .turbo coverage"
+  },
+  "dependencies": {
+    "@app/broker-gateway": "workspace:*",
+    "@app/core": "workspace:*",
+    "@app/database": "workspace:*",
+    "@app/shared": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

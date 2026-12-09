@@ -17,6 +17,38 @@ Template:
 
 ---
 
+## 2026-12-09 · F-019 · Market data: backfill, live M1, resampling
+- Status: DONE (live run waits for the owner's MetaApi token + feed account)
+- What changed: new package `@app/market-data`: `TimeBuckets` (broker
+  server-midnight alignment via whole-hour offset, MT weeks from Sunday,
+  months), `CandleResampler` (exact decimal-string high/low), `DecimalString`,
+  `CandleRepository`, `FeedSymbolRepository`, `CandleCloser` (closes every
+  timeframe as M1 arrives, also when a bucket's last minute is missing),
+  `MarketFeedService` (`backfill`: broker M1/H1/D1 + resampled M2–M30,
+  H4–H12, W1, MN1; `poll`: new closed M1 since the last stored one).
+  Worker: `MarketDataWorker` (`poll` every MARKET_POLL_INTERVAL_MS,
+  `backfill` per symbol, queued automatically for symbols with no candles),
+  `candle.closed` jobs on the analysis queue with id
+  `candle:<symbol>:<tf>:<time>`. New env: FEED_SERVER_OFFSET_MINUTES,
+  MARKET_POLL_INTERVAL_MS, BACKFILL_M1/H1/D1_DAYS (METAAPI_TOKEN +
+  METAAPI_FEED_ACCOUNT_ID switch it on).
+- Tests: 21 resampling/bucket tests (every TF vs an independent integer
+  aggregation, GMT+3 days, step vs direct build, W1/MN1 from D1, partial and
+  open buckets); 6 MySQL tests (backfill, idempotent re-run, poll closes and
+  publishes each candle once, nothing new ⇒ nothing published, missing last
+  minute); 6 worker tests.
+- Decisions: each TF is built from the nearest lower TF it nests in
+  (M→M1, H4–D1→H1, W1/MN1→D1), so restarts need no in-memory state and
+  rebuilding a bucket is an idempotent upsert. Broker H1/D1 history is kept
+  as delivered; live H1/D1 are built from M1/H1. Live ingest polls MetaApi
+  REST (no streaming SDK yet). Analysis jobs queue up until F-028 adds the
+  consumer.
+- Follow-ups / open questions: owner to supply METAAPI_TOKEN, the Exness
+  feed account id and its server time offset (Exness MT5 servers are usually
+  GMT+0); then compare a day of resampled candles with the terminal. M1
+  retention (keep N days) to add with F-028/ops.
+- PR / commit: F-019 PR
+
 ## 2026-12-09 · F-022 · Engine: liquidity pools and sweeps
 - Status: DONE (curved liquidity + inducement moved to F-022b, NEEDS_OWNER)
 - What changed: `packages/analysis-engine/src/liquidity`: `PoolTracker`
