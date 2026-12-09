@@ -24,6 +24,8 @@ export interface FakeApiOptions {
   paymentsUnavailable?: boolean;
   /** Start already signed in (refresh cookie valid) with this role. */
   signedInAs?: 'CUSTOMER' | 'ADMIN';
+  /** The customer has an active plan with this many pairs (my-pairs page). */
+  activePlanMaxSymbols?: number;
 }
 
 interface FakeSymbol {
@@ -48,6 +50,7 @@ export class FakeApi {
   readonly requests: { method: string; path: string; body: unknown }[] = [];
   private signedIn: boolean;
   private invoice: Record<string, unknown> | null = null;
+  private mySymbols: { symbolId: string; styles: string[] }[] = [];
   private readonly symbols: FakeSymbol[] = [
     {
       id: 'sym_xau',
@@ -60,6 +63,19 @@ export class FakeApi {
       feedSymbol: 'XAUUSDm',
       isActive: true,
       sortOrder: 0,
+      maps: [],
+    },
+    {
+      id: 'sym_gbp',
+      name: 'GBPUSD',
+      description: 'Pound vs US Dollar',
+      assetClass: 'FX',
+      digits: 5,
+      pipSize: '0.0001',
+      contractSize: '100000',
+      feedSymbol: 'GBPUSDm',
+      isActive: true,
+      sortOrder: 1,
       maps: [],
     },
   ];
@@ -116,6 +132,7 @@ export class FakeApi {
       return ok({ status: 'ok', version: 'e2e', time: '', uptimeSeconds: 1, checks: {} });
     }
     if (path === '/plans') return ok([PLAN]);
+    if (path === '/symbols' && method === 'GET') return ok(this.symbols.filter((s) => s.isActive));
     if (path === '/plans/STARTER') return ok(PLAN);
     if (path === '/auth/refresh') {
       return this.signedIn ? ok(this.session()) : fail(401, 'INVALID_TOKEN', 'Please sign in');
@@ -130,6 +147,7 @@ export class FakeApi {
     const admin = this.symbolsAdmin(method, path, body);
     if (admin !== null) return admin;
 
+    if (path === '/me/symbols') return this.mySymbolsResponse(method, body);
     if (path === '/consents/eligibility') {
       return ok({ canSubscribe: true, reasons: [], missingConsents: [] });
     }
@@ -199,6 +217,45 @@ export class FakeApi {
       return ok(symbol);
     }
     return null;
+  }
+
+  /** GET/PUT /me/symbols with the plan from `activePlanMaxSymbols` (limit enforced). */
+  private mySymbolsResponse(method: string, body: unknown): [number, unknown] {
+    const max = this.options.activePlanMaxSymbols;
+    if (method === 'PUT') {
+      if (max === undefined) {
+        return [402, { success: false, error: { code: 'PAYMENT_REQUIRED', message: 'No plan' } }];
+      }
+      const { symbols } = body as { symbols: { symbolId: string; styles: string[] }[] };
+      if (symbols.length > max) {
+        return [
+          422,
+          { success: false, error: { code: 'SYMBOL_LIMIT', message: 'Too many pairs' } },
+        ];
+      }
+      this.mySymbols = symbols;
+    }
+    const plan =
+      max === undefined
+        ? null
+        : { code: PLAN.code, name: PLAN.name, maxSymbols: max, allowedStyles: PLAN.allowedStyles };
+    return [
+      200,
+      {
+        success: true,
+        data: {
+          active: plan !== null,
+          plan,
+          mustChoose: false,
+          symbols: this.mySymbols.map((s) => ({
+            ...s,
+            name: this.symbols.find((x) => x.id === s.symbolId)?.name ?? s.symbolId,
+            activeStyles: s.styles,
+            entitled: true,
+          })),
+        },
+      },
+    ];
   }
 
   private session(email = 'e2e@example.com') {

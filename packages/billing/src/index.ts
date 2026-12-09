@@ -7,3 +7,6 @@ export * from './payment-webhook.repository.js';
 export * from './subscription-lifecycle.js';
 export * from './subscription-sweeper.js';
 export * from './subscription.repository.js';
+export * from './entitlement-policy.js';
+export * from './entitlement.service.js';
+export * from './user-symbol.repository.js';

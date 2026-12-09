@@ -7,6 +7,7 @@ import { HealthModule } from './health/index.js';
 import { PlansModule } from './plans/index.js';
 import { SettingsModule } from './settings/index.js';
 import { SymbolsModule } from './symbols/index.js';
+import { UserSymbolsModule } from './user-symbols/index.js';
 
 /** Every feature module, in load order. New modules are added here. */
 export const createModules = (): BaseModule[] => [
@@ -17,5 +18,6 @@ export const createModules = (): BaseModule[] => [
   new PlansModule(),
   new BillingModule(),
   new SymbolsModule(),
+  new UserSymbolsModule(),
   new BacktestsModule(),
 ];

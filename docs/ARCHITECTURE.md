@@ -183,6 +183,14 @@ or AI vendor = **one new class**, no changes to services.
   `analysis` queue, id `candle:<symbolId>:<tf>:<openTimeMs>`, so a re-poll
   never duplicates it.
 
+### Entitlement (`packages/billing`, F-030)
+
+- `EntitlementService` answers who gets which signals: subscription in
+  TRIAL/ACTIVE/GRACE, chosen pairs (`user_symbols`, oldest first, up to
+  `plan.maxSymbols`) and chosen styles that the plan allows. API
+  `/me/symbols` saves the whole list; the worker's dispatch (F-032) asks
+  `entitledUsers(symbolId, style)`.
+
 ### AI explanations (`packages/llm`, worker `explanation` queue, F-029)
 
 - The rule engine decides; the LLM only explains. When `AnalysisService`

@@ -28,6 +28,9 @@ export function SiteHeader() {
           </Link>
           {state.status === 'signed-in' ? (
             <>
+              <Link href="/symbols" className="text-text-muted hover:text-text">
+                My pairs
+              </Link>
               <Link href="/billing" className="text-text-muted hover:text-text">
                 Billing
               </Link>
