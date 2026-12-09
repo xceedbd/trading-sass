@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { ExternalServiceError } from '../errors/index.js';
+import { AppError, ExternalServiceError } from '../errors/index.js';
 import type { Logger } from '../logger/index.js';
 import type { IClock } from '../time/index.js';
 import { CircuitBreaker, type CircuitBreakerOptions } from './circuit-breaker.js';
@@ -32,6 +32,13 @@ export interface RequestOptions<T> {
    * GET/PUT/DELETE, false for POST/PATCH so orders/payments are never sent twice.
    */
   retry?: boolean;
+}
+
+/** A response with its HTTP status and headers (for APIs that answer 202 + Retry-After). */
+export interface GatewayResponse<T> {
+  status: number;
+  headers: Headers;
+  data: T;
 }
 
 const RETRY_BY_DEFAULT: ReadonlySet<HttpMethod> = new Set(['GET', 'PUT', 'DELETE']);
@@ -88,6 +95,23 @@ export abstract class BaseGateway {
     path: string,
     options: RequestOptions<T> = {},
   ): Promise<T> {
+    return (await this.requestResponse(method, path, options)).data;
+  }
+
+  /**
+   * Turns a 4xx error body into a domain error (e.g. "wrong broker password").
+   * Return undefined to fall back to `ExternalServiceError`. The body is never logged.
+   */
+  protected mapErrorResponse(_status: number, _body: unknown): AppError | undefined {
+    return undefined;
+  }
+
+  /** Like `request`, but also returns the status and headers. */
+  protected async requestResponse<T = unknown>(
+    method: HttpMethod,
+    path: string,
+    options: RequestOptions<T> = {},
+  ): Promise<GatewayResponse<T>> {
     if (!this.breaker.canRequest()) {
       throw new ExternalServiceError(this.name, 'circuit open, service temporarily unavailable');
     }
@@ -103,9 +127,12 @@ export abstract class BaseGateway {
       } catch (error) {
         lastError = error;
         if (!(error instanceof RetryableError)) {
-          if (!(error instanceof ExternalServiceError && (error.upstreamStatus ?? 500) < 500)) {
-            this.breaker.recordFailure();
-          }
+          // Client errors (4xx, or a domain error mapped from one) say nothing about service health.
+          const clientError =
+            error instanceof ExternalServiceError
+              ? (error.upstreamStatus ?? 500) < 500
+              : error instanceof AppError && error.statusCode < 500;
+          if (!clientError) this.breaker.recordFailure();
           throw error;
         }
         this.logger.warn(
@@ -122,7 +149,11 @@ export abstract class BaseGateway {
     throw new ExternalServiceError(this.name, message, status, lastError);
   }
 
-  private async send<T>(method: HttpMethod, path: string, options: RequestOptions<T>): Promise<T> {
+  private async send<T>(
+    method: HttpMethod,
+    path: string,
+    options: RequestOptions<T>,
+  ): Promise<GatewayResponse<T>> {
     const url = this.buildUrl(path, options.query);
     const headers: Record<string, string> = { ...this.defaultHeaders, ...options.headers };
     const init: RequestInit = { method, headers, signal: AbortSignal.timeout(this.timeoutMs) };
@@ -143,9 +174,12 @@ export abstract class BaseGateway {
       throw new RetryableError(`HTTP ${String(response.status)}`, response.status);
     }
     if (!response.ok) {
+      const mapped = this.mapErrorResponse(response.status, await BaseGateway.readBody(response));
+      if (mapped !== undefined) throw mapped;
       throw new ExternalServiceError(this.name, `HTTP ${String(response.status)}`, response.status);
     }
-    if (response.status === 204) return undefined as T;
+    const meta = { status: response.status, headers: response.headers };
+    if (response.status === 204) return { ...meta, data: undefined as T };
 
     const text = await response.text();
     let json: unknown;
@@ -154,7 +188,7 @@ export abstract class BaseGateway {
     } catch {
       throw new ExternalServiceError(this.name, 'invalid JSON response', response.status);
     }
-    if (options.schema === undefined) return json as T;
+    if (options.schema === undefined) return { ...meta, data: json as T };
     const parsed = options.schema.safeParse(json);
     if (!parsed.success) {
       throw new ExternalServiceError(
@@ -164,7 +198,16 @@ export abstract class BaseGateway {
         parsed.error,
       );
     }
-    return parsed.data;
+    return { ...meta, data: parsed.data };
+  }
+
+  private static async readBody(response: Response): Promise<unknown> {
+    try {
+      const text = await response.text();
+      return text === '' ? undefined : (JSON.parse(text) as unknown);
+    } catch {
+      return undefined;
+    }
   }
 
   private buildUrl(path: string, query?: RequestOptions<unknown>['query']): string {
