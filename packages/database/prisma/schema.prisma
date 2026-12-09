@@ -1,0 +1,818 @@
+// =============================================================================
+// Trading SaaS – Database schema (MySQL 8 via Prisma)
+// Source of truth for all persistent data. See docs/ARCHITECTURE.md §5.
+// Conventions:
+//   - ids: cuid strings
+//   - money & prices: Decimal (never Float)
+//   - all timestamps stored in UTC
+//   - soft delete via deletedAt where user-facing data may need recovery
+//   - table names snake_case via @@map, columns camelCase
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum Role {
+  CUSTOMER
+  SUPPORT
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  PENDING_PAYMENT
+  ACTIVE
+  GRACE
+  EXPIRED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  WAITING
+  CONFIRMING
+  PARTIALLY_PAID
+  PAID
+  EXPIRED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  NOWPAYMENTS
+  MANUAL
+}
+
+enum Platform {
+  MT4
+  MT5
+}
+
+enum BrokerProvider {
+  METAAPI
+  SELF_HOSTED
+}
+
+enum BrokerAccessType {
+  READONLY // investor password
+  TRADING // master password
+}
+
+enum BrokerAccountStatus {
+  PENDING
+  DEPLOYING
+  CONNECTED
+  DISCONNECTED
+  ERROR
+  REMOVED
+}
+
+enum Timeframe {
+  M1
+  M2
+  M3
+  M5
+  M10
+  M15
+  M30
+  H1
+  H4
+  H6
+  H12
+  D1
+  W1
+  MN1
+}
+
+enum TradingStyle {
+  SCALP
+  DAY
+  SWING
+}
+
+enum Direction {
+  BUY
+  SELL
+}
+
+enum SignalStatus {
+  PENDING // waiting for entry
+  TRIGGERED // entry hit
+  TP1_HIT
+  TP_HIT
+  SL_HIT
+  BREAKEVEN
+  EXPIRED
+  INVALIDATED
+  CANCELLED
+}
+
+enum TradeSource {
+  AUTO
+  MANUAL
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP
+}
+
+enum TradeStatus {
+  QUEUED
+  PENDING // pending order placed
+  OPEN
+  PARTIALLY_CLOSED
+  CLOSED
+  CANCELLED
+  REJECTED
+  FAILED
+}
+
+enum TradeEventType {
+  ORDER_PLACED
+  ORDER_FILLED
+  ORDER_REJECTED
+  ORDER_CANCELLED
+  SL_MODIFIED
+  TP_MODIFIED
+  PARTIAL_CLOSE
+  MOVED_TO_BREAKEVEN
+  CLOSED_TP
+  CLOSED_SL
+  CLOSED_MANUAL
+  ERROR
+}
+
+enum NotificationChannel {
+  TELEGRAM
+  WEB_PUSH
+  EMAIL
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  READ
+}
+
+enum ZoneKind {
+  SUPPLY
+  DEMAND
+  FVG_BULL
+  FVG_BEAR
+  BREAKER
+  FLIP
+}
+
+// -----------------------------------------------------------------------------
+// Identity & access
+// -----------------------------------------------------------------------------
+
+model User {
+  id               String     @id @default(cuid())
+  email            String     @unique @db.VarChar(191)
+  emailVerifiedAt  DateTime?
+  passwordHash     String     @db.VarChar(255)
+  name             String?    @db.VarChar(120)
+  role             Role       @default(CUSTOMER)
+  status           UserStatus @default(PENDING_VERIFICATION)
+  country          String?    @db.Char(2) // ISO-3166 alpha-2
+  timezone         String     @default("UTC") @db.VarChar(64)
+  twoFactorEnabled Boolean    @default(false)
+  twoFactorSecret  String?    @db.VarChar(255) // AES-256-GCM encrypted
+  telegramChatId   String?    @unique @db.VarChar(64)
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deletedAt        DateTime?
+
+  sessions          Session[]
+  authTokens        AuthToken[]
+  consents          Consent[]
+  subscriptions     Subscription[]
+  invoices          Invoice[]
+  brokerAccounts    BrokerAccount[]
+  symbols           UserSymbol[]
+  riskSettings      RiskSettings?
+  notificationPrefs NotificationPreference?
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
+  trades            Trade[]
+  dailyRiskStates   DailyRiskState[]
+  auditLogs         AuditLog[]              @relation("AuditActor")
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+/// Refresh-token sessions (rotating). Access tokens are stateless JWTs.
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  refreshTokenHash String    @unique @db.VarChar(255)
+  userAgent        String?   @db.VarChar(255)
+  ip               String?   @db.VarChar(45)
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  TELEGRAM_LINK
+}
+
+/// One-time tokens (email verification, password reset, Telegram deep link).
+model AuthToken {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(255)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("auth_tokens")
+}
+
+enum ConsentType {
+  TERMS_OF_SERVICE
+  RISK_DISCLOSURE
+  PRIVACY_POLICY
+  AUTO_TRADING
+}
+
+/// Legal consent record (what version, when, from where). Never deleted.
+model Consent {
+  id        String      @id @default(cuid())
+  userId    String
+  type      ConsentType
+  version   String      @db.VarChar(32)
+  ip        String?     @db.VarChar(45)
+  userAgent String?     @db.VarChar(255)
+  createdAt DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, type])
+  @@map("consents")
+}
+
+// -----------------------------------------------------------------------------
+// Plans, subscriptions, billing
+// -----------------------------------------------------------------------------
+
+model Plan {
+  id                String   @id @default(cuid())
+  code              String   @unique @db.VarChar(32) // e.g. STARTER, PRO, ELITE
+  name              String   @db.VarChar(64)
+  description       String?  @db.Text
+  priceUsd          Decimal  @db.Decimal(10, 2) // editable in admin
+  intervalDays      Int      @default(30)
+  maxSymbols        Int // 5 / 10 / 15
+  maxBrokerAccounts Int      @default(1)
+  allowAutoTrading  Boolean  @default(true)
+  allowedStyles     Json // ["SCALP","DAY","SWING"]
+  trialDays         Int      @default(0)
+  sortOrder         Int      @default(0)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  subscriptions Subscription[]
+  invoices      Invoice[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  planId             String
+  status             SubscriptionStatus @default(PENDING_PAYMENT)
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  graceUntil         DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  cancelledAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     Plan      @relation(fields: [planId], references: [id])
+  invoices Invoice[]
+
+  @@index([userId, status])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id                String          @id @default(cuid())
+  userId            String
+  subscriptionId    String?
+  planId            String
+  provider          PaymentProvider @default(NOWPAYMENTS)
+  providerInvoiceId String?         @unique @db.VarChar(128)
+  providerPaymentId String?         @db.VarChar(128)
+  paymentUrl        String?         @db.Text
+  amountUsd         Decimal         @db.Decimal(10, 2)
+  payCurrency       String?         @db.VarChar(16) // usdttrc20, usdterc20, usdtbsc
+  payAmount         Decimal?        @db.Decimal(20, 8)
+  actuallyPaid      Decimal?        @db.Decimal(20, 8)
+  txHash            String?         @db.VarChar(128)
+  status            InvoiceStatus   @default(WAITING)
+  periodDays        Int
+  expiresAt         DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subscription Subscription?    @relation(fields: [subscriptionId], references: [id])
+  plan         Plan             @relation(fields: [planId], references: [id])
+  webhooks     PaymentWebhook[]
+
+  @@index([userId, status])
+  @@map("invoices")
+}
+
+/// Raw IPN/webhook log for idempotency and debugging.
+model PaymentWebhook {
+  id             String          @id @default(cuid())
+  provider       PaymentProvider
+  invoiceId      String?
+  idempotencyKey String          @unique @db.VarChar(191) // provider payment id + status
+  signatureValid Boolean
+  payload        Json
+  processedAt    DateTime?
+  error          String?         @db.Text
+  receivedAt     DateTime        @default(now())
+
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+
+  @@index([invoiceId])
+  @@map("payment_webhooks")
+}
+
+// -----------------------------------------------------------------------------
+// Brokers & symbols
+// -----------------------------------------------------------------------------
+
+/// A customer's MT4/MT5 account. Broker password is NEVER stored here;
+/// it is sent once to the provider (MetaApi) and only providerAccountId kept.
+model BrokerAccount {
+  id                String              @id @default(cuid())
+  userId            String
+  label             String?             @db.VarChar(64)
+  platform          Platform
+  brokerName        String?             @db.VarChar(64)
+  server            String              @db.VarChar(128)
+  login             String              @db.VarChar(32)
+  provider          BrokerProvider      @default(METAAPI)
+  providerAccountId String?             @unique @db.VarChar(128)
+  accessType        BrokerAccessType
+  isDemo            Boolean             @default(false)
+  isDataFeed        Boolean             @default(false) // owner's Exness master feed
+  currency          String?             @db.VarChar(8)
+  leverage          Int?
+  balance           Decimal?            @db.Decimal(18, 2)
+  equity            Decimal?            @db.Decimal(18, 2)
+  autoTradeEnabled  Boolean             @default(false)
+  status            BrokerAccountStatus @default(PENDING)
+  lastError         String?             @db.Text
+  lastSyncedAt      DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  deletedAt         DateTime?
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trades Trade[]
+
+  @@unique([userId, server, login])
+  @@index([status])
+  @@index([autoTradeEnabled])
+  @@map("broker_accounts")
+}
+
+/// Canonical instrument list used by the analysis engine.
+model Symbol {
+  id           String   @id @default(cuid())
+  name         String   @unique @db.VarChar(32) // XAUUSD, EURUSD
+  description  String?  @db.VarChar(128)
+  assetClass   String   @db.VarChar(16) // FX, METAL, INDEX, CRYPTO, ENERGY
+  digits       Int
+  pipSize      Decimal  @db.Decimal(12, 6)
+  contractSize Decimal  @db.Decimal(18, 4)
+  feedSymbol   String   @db.VarChar(32) // name on the data-feed broker (e.g. XAUUSDm)
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  maps        SymbolMap[]
+  userSymbols UserSymbol[]
+  candles     Candle[]
+  zones       Zone[]
+  signals     Signal[]
+  trades      Trade[]
+
+  @@map("symbols")
+}
+
+/// Per-broker-server symbol name & trading constraints.
+model SymbolMap {
+  id            String   @id @default(cuid())
+  symbolId      String
+  brokerServer  String   @db.VarChar(128)
+  brokerSymbol  String   @db.VarChar(32)
+  minLot        Decimal  @default(0.01) @db.Decimal(10, 2)
+  maxLot        Decimal  @default(100) @db.Decimal(10, 2)
+  lotStep       Decimal  @default(0.01) @db.Decimal(10, 2)
+  stopsLevelPts Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  symbol Symbol @relation(fields: [symbolId], references: [id], onDelete: Cascade)
+
+  @@unique([symbolId, brokerServer])
+  @@index([brokerServer, brokerSymbol])
+  @@map("symbol_maps")
+}
+
+/// Symbols a user has chosen (count limited by plan.maxSymbols).
+model UserSymbol {
+  userId    String
+  symbolId  String
+  styles    Json // which styles the user follows for this symbol
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol Symbol @relation(fields: [symbolId], references: [id], onDelete: Cascade)
+
+  @@id([userId, symbolId])
+  @@index([symbolId])
+  @@map("user_symbols")
+}
+
+// -----------------------------------------------------------------------------
+// Market data & analysis
+// -----------------------------------------------------------------------------
+
+model Candle {
+  symbolId  String
+  timeframe Timeframe
+  time      DateTime // candle open time, UTC
+  open      Decimal   @db.Decimal(18, 6)
+  high      Decimal   @db.Decimal(18, 6)
+  low       Decimal   @db.Decimal(18, 6)
+  close     Decimal   @db.Decimal(18, 6)
+  volume    Int       @default(0) // tick volume
+
+  symbol Symbol @relation(fields: [symbolId], references: [id], onDelete: Cascade)
+
+  @@id([symbolId, timeframe, time])
+  @@index([timeframe, time])
+  @@map("candles")
+}
+
+/// Versioned engine parameters per style (DETECTION_RULES.md). One active per style.
+model EngineConfig {
+  id        String       @id @default(cuid())
+  style     TradingStyle
+  version   Int
+  params    Json
+  isActive  Boolean      @default(false)
+  notes     String?      @db.Text
+  createdBy String?
+  createdAt DateTime     @default(now())
+
+  signals      Signal[]
+  backtestRuns BacktestRun[]
+
+  @@unique([style, version])
+  @@index([style, isActive])
+  @@map("engine_configs")
+}
+
+/// Persisted POIs (supply/demand/FVG/breaker/flip) for chart overlays & reuse.
+model Zone {
+  id         String    @id @default(cuid())
+  symbolId   String
+  timeframe  Timeframe
+  kind       ZoneKind
+  subtype    String    @db.VarChar(32) // PIVOT_SINGLE, PIVOT_MULTI, RANGE, INTERNAL_RANGE, ...
+  low        Decimal   @db.Decimal(18, 6)
+  high       Decimal   @db.Decimal(18, 6)
+  originTime DateTime
+  score      Int       @default(0)
+  state      String    @default("FRESH") @db.VarChar(16) // FRESH, TESTED, MITIGATED, INVALID
+  meta       Json?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  symbol Symbol @relation(fields: [symbolId], references: [id], onDelete: Cascade)
+
+  @@unique([symbolId, timeframe, kind, originTime])
+  @@index([symbolId, state])
+  @@map("zones")
+}
+
+model Signal {
+  id               String       @id @default(cuid())
+  symbolId         String
+  engineConfigId   String
+  style            TradingStyle
+  direction        Direction
+  entryLow         Decimal      @db.Decimal(18, 6)
+  entryHigh        Decimal      @db.Decimal(18, 6)
+  entry            Decimal      @db.Decimal(18, 6)
+  stopLoss         Decimal      @db.Decimal(18, 6)
+  takeProfit1      Decimal      @db.Decimal(18, 6) // 1:2 partial
+  takeProfitFinal  Decimal      @db.Decimal(18, 6)
+  riskReward       Decimal      @db.Decimal(6, 2)
+  score            Int
+  confluenceCount  Int
+  confluences      Json // [{code, label, timeframe}]
+  timeframes       Json // {bias:[...], structure:[...], entry:[...]}
+  analysisSnapshot Json // detector outputs used (for chart replay & audit)
+  explanation      String?      @db.Text // AI explanation
+  explanationModel String?      @db.VarChar(64)
+  dedupeKey        String       @unique @db.VarChar(191) // symbol+style+zone+direction
+  status           SignalStatus @default(PENDING)
+  triggeredAt      DateTime?
+  closedAt         DateTime?
+  resultR          Decimal?     @db.Decimal(6, 2) // outcome in R multiples
+  expiresAt        DateTime
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  symbol        Symbol         @relation(fields: [symbolId], references: [id])
+  engineConfig  EngineConfig   @relation(fields: [engineConfigId], references: [id])
+  trades        Trade[]
+  notifications Notification[]
+
+  @@index([symbolId, style, status])
+  @@index([createdAt])
+  @@map("signals")
+}
+
+// -----------------------------------------------------------------------------
+// Risk & trading
+// -----------------------------------------------------------------------------
+
+model RiskSettings {
+  userId            String   @id
+  riskPercent       Decimal  @default(1.00) @db.Decimal(5, 2) // per trade
+  dailyLossLimitPct Decimal  @default(3.00) @db.Decimal(5, 2)
+  maxOpenTrades     Int      @default(3)
+  autoTradeStyles   Json // ["DAY","SWING"]
+  partialClosePct   Decimal  @default(50.00) @db.Decimal(5, 2)
+  partialAtR        Decimal  @default(2.00) @db.Decimal(4, 2)
+  moveSlToBe        Boolean  @default(true)
+  maxSpreadPoints   Int?
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("risk_settings")
+}
+
+/// Per user per trading day; drives the daily-loss halt.
+model DailyRiskState {
+  id              String    @id @default(cuid())
+  userId          String
+  tradingDay      DateTime  @db.Date
+  startingBalance Decimal   @db.Decimal(18, 2)
+  realizedPnl     Decimal   @default(0) @db.Decimal(18, 2)
+  haltedAt        DateTime?
+  haltReason      String?   @db.VarChar(255)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tradingDay])
+  @@map("daily_risk_states")
+}
+
+model Trade {
+  id               String      @id @default(cuid())
+  userId           String
+  brokerAccountId  String
+  signalId         String?
+  symbolId         String
+  source           TradeSource
+  direction        Direction
+  orderType        OrderType
+  brokerSymbol     String      @db.VarChar(32)
+  brokerOrderId    String?     @db.VarChar(64)
+  brokerPositionId String?     @db.VarChar(64)
+  lot              Decimal     @db.Decimal(10, 2)
+  remainingLot     Decimal     @db.Decimal(10, 2)
+  requestedEntry   Decimal     @db.Decimal(18, 6)
+  filledPrice      Decimal?    @db.Decimal(18, 6)
+  stopLoss         Decimal     @db.Decimal(18, 6)
+  takeProfit       Decimal     @db.Decimal(18, 6)
+  riskPercent      Decimal?    @db.Decimal(5, 2)
+  riskAmount       Decimal?    @db.Decimal(18, 2)
+  status           TradeStatus @default(QUEUED)
+  closePrice       Decimal?    @db.Decimal(18, 6)
+  profit           Decimal?    @db.Decimal(18, 2)
+  commission       Decimal?    @db.Decimal(18, 2)
+  swap             Decimal?    @db.Decimal(18, 2)
+  idempotencyKey   String      @unique @db.VarChar(191) // brokerAccountId:signalId or manual uuid
+  errorMessage     String?     @db.Text
+  openedAt         DateTime?
+  closedAt         DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brokerAccount BrokerAccount @relation(fields: [brokerAccountId], references: [id])
+  signal        Signal?       @relation(fields: [signalId], references: [id])
+  symbol        Symbol        @relation(fields: [symbolId], references: [id])
+  events        TradeEvent[]
+
+  @@index([userId, status])
+  @@index([brokerAccountId, status])
+  @@index([signalId])
+  @@map("trades")
+}
+
+model TradeEvent {
+  id        String         @id @default(cuid())
+  tradeId   String
+  type      TradeEventType
+  price     Decimal?       @db.Decimal(18, 6)
+  lot       Decimal?       @db.Decimal(10, 2)
+  payload   Json?
+  createdAt DateTime       @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId, createdAt])
+  @@map("trade_events")
+}
+
+// -----------------------------------------------------------------------------
+// Notifications
+// -----------------------------------------------------------------------------
+
+model NotificationPreference {
+  userId          String   @id
+  telegramEnabled Boolean  @default(true)
+  webPushEnabled  Boolean  @default(true)
+  emailEnabled    Boolean  @default(false)
+  onNewSignal     Boolean  @default(true)
+  onTradeOpened   Boolean  @default(true)
+  onTradeClosed   Boolean  @default(true)
+  onRiskHalt      Boolean  @default(true)
+  onBilling       Boolean  @default(true)
+  quietHours      Json? // {from:"22:00", to:"06:00"}
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @db.VarChar(512)
+  p256dh    String   @db.VarChar(255)
+  auth      String   @db.VarChar(255)
+  userAgent String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([endpoint])
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String
+  signalId  String?
+  channel   NotificationChannel
+  type      String              @db.VarChar(48) // SIGNAL_NEW, TRADE_OPENED, RISK_HALT, ...
+  title     String              @db.VarChar(191)
+  body      String              @db.Text
+  status    NotificationStatus  @default(QUEUED)
+  error     String?             @db.Text
+  sentAt    DateTime?
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  signal Signal? @relation(fields: [signalId], references: [id])
+
+  @@index([userId, status])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// -----------------------------------------------------------------------------
+// Backtesting
+// -----------------------------------------------------------------------------
+
+model BacktestRun {
+  id             String       @id @default(cuid())
+  engineConfigId String
+  style          TradingStyle
+  symbols        Json
+  fromDate       DateTime
+  toDate         DateTime
+  status         String       @default("QUEUED") @db.VarChar(16)
+  metrics        Json? // winRate, expectancy, profitFactor, maxDD, trades
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  finishedAt     DateTime?
+
+  engineConfig EngineConfig    @relation(fields: [engineConfigId], references: [id])
+  trades       BacktestTrade[]
+
+  @@index([style, createdAt])
+  @@map("backtest_runs")
+}
+
+model BacktestTrade {
+  id         String    @id @default(cuid())
+  runId      String
+  symbol     String    @db.VarChar(32)
+  direction  Direction
+  entryTime  DateTime
+  entry      Decimal   @db.Decimal(18, 6)
+  stopLoss   Decimal   @db.Decimal(18, 6)
+  takeProfit Decimal   @db.Decimal(18, 6)
+  exitTime   DateTime?
+  exitPrice  Decimal?  @db.Decimal(18, 6)
+  resultR    Decimal?  @db.Decimal(6, 2)
+  meta       Json?
+
+  run BacktestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("backtest_trades")
+}
+
+// -----------------------------------------------------------------------------
+// Platform settings & audit
+// -----------------------------------------------------------------------------
+
+/// Key/value runtime settings editable in admin (kill switch, allowed countries...).
+model AppSetting {
+  key       String   @id @db.VarChar(64) // AUTO_TRADING_KILL_SWITCH, ALLOWED_COUNTRIES, ...
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+/// Append-only audit trail. Never updated or deleted.
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String   @db.VarChar(64) // LOGIN, BROKER_CONNECT, AUTO_TRADE_ON, PLAN_UPDATE ...
+  entity    String   @db.VarChar(64)
+  entityId  String?  @db.VarChar(64)
+  ip        String?  @db.VarChar(45)
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}

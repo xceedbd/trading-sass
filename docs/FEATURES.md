@@ -1,0 +1,92 @@
+# Feature Tracker
+
+This file drives the development loop (see `CLAUDE.md` → "Development loop").
+Claude picks the **first `TODO` feature whose dependencies are all `DONE`**,
+builds it, then updates the row here and adds an entry to `docs/TASKS.md`.
+
+**Status values:** `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` (reason in Notes) · `NEEDS_OWNER` (decision needed)
+
+Rules:
+- Only one feature `IN_PROGRESS` at a time.
+- A feature is `DONE` only when its acceptance criteria pass and
+  `pnpm lint && pnpm typecheck && pnpm test` are green.
+- Never delete rows; add new ones at the end of the right phase with the next ID.
+
+---
+
+## Phase 0 – Foundation
+
+| ID | Feature | Depends on | Status | Acceptance criteria | Notes |
+|---|---|---|---|---|---|
+| F-001 | Monorepo setup: pnpm workspaces, Turborepo, TS strict, ESLint, Prettier, Vitest, `.editorconfig`, `.env.example` | – | TODO | `pnpm install && pnpm build && pnpm test` pass on empty packages | |
+| F-002 | Docker Compose for MySQL 8 + Redis 7 (dev) | F-001 | TODO | `docker compose up -d` gives working DB & Redis; documented in README | |
+| F-003 | `packages/core`: BaseController, BaseService, BaseRepository, BaseModule, BaseWorker, BaseGateway, AppError family, Config (zod env), Logger (pino + redaction), DI container (tsyringe) | F-001 | TODO | Unit tests for each base class; secrets redacted in logs | |
+| F-004 | `packages/database`: Prisma schema (already drafted), client singleton, first migration, seed (admin user, 3 plans, launch symbols) | F-002 | TODO | `pnpm db:migrate && pnpm db:seed` works | Schema in `packages/database/prisma/schema.prisma` |
+| F-005 | `packages/shared`: enums, zod DTOs, API response types | F-001 | TODO | Imported by api and web without build errors | |
+| F-006 | `apps/api` skeleton: Express app, module loader, `/health`, error middleware, request id, helmet, CORS, rate limit, `/api/v1` router, OpenAPI generation | F-003, F-004, F-005 | TODO | `GET /api/v1/health` 200; integration test | |
+| F-007 | `apps/worker` skeleton: BullMQ connection, queue registry, graceful shutdown | F-003 | TODO | Sample job processed in test | |
+| F-008 | `apps/web` skeleton: Next.js App Router, Tailwind, layout, `ApiClient` base class, TanStack Query provider | F-005 | TODO | `pnpm --filter web build` passes; home page renders | |
+| F-009 | CI (GitHub Actions): install, lint, typecheck, test, build; MySQL service for integration tests | F-001 | TODO | CI green on PR | |
+
+## Phase 1 – Accounts, plans, billing
+
+| ID | Feature | Depends on | Status | Acceptance criteria | Notes |
+|---|---|---|---|---|---|
+| F-010 | Auth module: register, login, refresh rotation, logout, email verify, password reset (argon2id, JWT) | F-006 | TODO | Integration tests for all flows; tokens rotate; reused refresh token revokes session | |
+| F-011 | 2FA (TOTP) enable/verify/disable | F-010 | TODO | Tests; secret encrypted at rest | |
+| F-012 | Consents & country: ToS/Risk/Privacy versioned consent, country allow-list check | F-010 | TODO | Blocked country cannot subscribe; consents logged | |
+| F-013 | Plans module + admin CRUD (price, maxSymbols, maxBrokerAccounts editable) | F-010 | TODO | Admin-only routes guarded; tests | |
+| F-014 | `IPaymentGateway` + `NowPaymentsGateway` (create invoice, verify IPN HMAC) | F-013 | TODO | Unit tests with recorded payloads; signature check enforced | Needs NOWPayments API key (sandbox) |
+| F-015 | Billing/subscriptions: invoice → IPN → activate; idempotent webhooks; renewal & grace & expiry jobs | F-014, F-007 | TODO | State machine tests for paid/partial/expired/late | |
+| F-016 | Web: auth pages, pricing page, checkout flow, billing page | F-008, F-015 | TODO | E2E: signup → invoice page | |
+
+## Phase 2 – Market data & analysis engine
+
+| ID | Feature | Depends on | Status | Acceptance criteria | Notes |
+|---|---|---|---|---|---|
+| F-017 | `packages/broker-gateway`: `IBrokerGateway` interface + `MetaApiGateway` (provision account, candles, ticks stream, account info) | F-003 | TODO | Contract tests with mocked SDK | Needs MetaApi token |
+| F-018 | Symbols module + SymbolMap + admin UI | F-013 | TODO | CRUD tests | |
+| F-019 | Market data: backfill history, live M1 ingest from Exness feed account, `CandleAggregator` resampling to all TFs, `candle.closed` events | F-017, F-018, F-007 | TODO | Resampling unit tests (M1→M2…MN1) match broker candles | |
+| F-020 | Engine: SwingDetector + StructureAnalyzer (BOS, CHoCH, protected/targeted, internal vs external, staircase, bias vote) | F-005 | TODO | Fixture tests per rule in DETECTION_RULES §1–2 | |
+| F-021 | Engine: ZoneDetector (pivot single/multi, range, internal range, FVG, decisional/extreme, breaker/flip, validity, score) | F-020 | TODO | Fixture tests §3, §9 | |
+| F-022 | Engine: LiquidityDetector (EQH/EQL, trendline, sweep/purge) | F-020 | TODO | Fixture tests §4–5 | Curved liquidity & inducement: NEEDS_OWNER definition |
+| F-023 | Engine: RangeDetector (significant range, premium/discount, deviation) + BollingerRangeDetector | F-020 | TODO | Fixture tests §6–7 | |
+| F-024 | Engine: OrderFlowStateMachine (RIMC, fractal, internal) | F-021, F-023 | TODO | Fixture tests §8 | Countertrend: NEEDS_OWNER |
+| F-025 | Engine: WyckoffDetector (accumulation/distribution approximation) | F-023 | TODO | Fixture tests §10 | NEEDS_OWNER definitions |
+| F-026 | Engine: ConfluenceScorer, ScenarioBuilder, RiskRewardCalculator, SignalBuilder, StylePipelines (Scalp/Day/Swing) with versioned EngineConfig | F-021..F-024 | TODO | ≥3 confluences & RR≥3 enforced; golden tests | |
+| F-027 | Backtester package + admin backtest runs | F-026, F-019 | TODO | Same engine classes; metrics stored in BacktestRun | |
+
+## Phase 3 – Signals & notifications
+
+| ID | Feature | Depends on | Status | Acceptance criteria | Notes |
+|---|---|---|---|---|---|
+| F-028 | AnalysisWorker + signal persistence (dedupe, expiry, lifecycle tracking from price) | F-019, F-026 | TODO | Duplicate candle close never creates duplicate signal | |
+| F-029 | `ILlmClient` + `ClaudeClient` + SignalExplainer (grounded, price check) | F-028 | TODO | Explanation never contains a price not in the signal JSON | Needs Anthropic API key |
+| F-030 | User symbols selection with plan limit; EntitlementService | F-015, F-018 | TODO | Cannot exceed plan limit; downgrade flow | |
+| F-031 | Notifications: `INotificationChannel`, TelegramChannel (deep link), WebPushChannel (VAPID), preferences, quiet hours, queue + rate limit | F-007, F-010 | TODO | Tests with mocked transports | Needs Telegram bot token |
+| F-032 | SignalDispatcher (WebSocket + Telegram + push to entitled users) | F-028, F-030, F-031 | TODO | Only entitled users receive | |
+| F-033 | Web: dashboard, signals list, signal detail with Lightweight Charts overlays + AI explanation, stats | F-032, F-008 | TODO | E2E: signal appears live | |
+
+## Phase 4 – Trading
+
+| ID | Feature | Depends on | Status | Acceptance criteria | Notes |
+|---|---|---|---|---|---|
+| F-034 | Broker accounts module: connect (provision via MetaApi, password never stored), status sync, remove | F-017, F-010 | TODO | Test asserts no password persisted/logged | |
+| F-035 | Risk settings + PositionSizer + DailyLossGuard + kill switch | F-034 | TODO | Lot math unit tests incl. lot step & min lot | |
+| F-036 | Manual trade from signal (pre-filled, editable) | F-035, F-033 | TODO | Demo account E2E | |
+| F-037 | Auto-trading: opt-in consent + 2FA, ExecutionWorker (locks, idempotency, live price re-check, spread check) | F-035, F-032, F-011 | TODO | Never double-orders under retries (test) | |
+| F-038 | TradeManager: 50% at 1:2, SL to entry, sync closes, TradeEvents | F-037 | TODO | Simulated price path tests | |
+| F-039 | Web: broker accounts, risk settings, trades & history pages | F-034..F-038 | TODO | E2E | |
+
+## Phase 5 – Admin, hardening, launch
+
+| ID | Feature | Depends on | Status | Acceptance criteria | Notes |
+|---|---|---|---|---|---|
+| F-040 | Admin dashboard (users, MRR, subs, signals, trades, failed jobs), user management | F-015, F-028 | TODO | Admin-only | |
+| F-041 | Admin engine config editor (versioned) + backtest UI | F-027 | TODO | | |
+| F-042 | Audit log everywhere sensitive + viewer | F-010 | TODO | | |
+| F-043 | Observability: metrics, health checks, alerting on queue lag/feed disconnect/failed orders | F-007 | TODO | | |
+| F-044 | Security review (OWASP checklist, dependency audit, secrets) | all | TODO | Report in docs | |
+| F-045 | Legal pages (Terms, Risk, Privacy) + geo-blocking enforcement | F-012 | TODO | | NEEDS_OWNER: lawyer-approved texts |
+| F-046 | Production deployment (Docker images, CI/CD, backups, domains, SSL) | all | TODO | | |
+| F-047 | Forward test on demo for ≥ 4 weeks; go-live checklist | F-038 | TODO | Stats reviewed by owner | |
