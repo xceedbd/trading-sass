@@ -17,6 +17,25 @@ Template:
 
 ---
 
+## 2026-12-09 · F-031b · Web alert settings + browser push
+- Status: DONE
+- What changed: web `/settings/alerts` (preferences form, Telegram card,
+  push card), "Alerts" header link, `NotificationsApi`,
+  `lib/notifications/alert-form.ts` + `push-registrar.ts`, `public/sw.js`;
+  shared `quietHoursWindowSchema`; ESLint serviceworker globals for
+  `apps/web/public`.
+- Tests: web unit 8 (form mapping, quiet-hours validation only when on,
+  PushRegistrar with a fake browser, card rendering); E2E 3 (save prefs with
+  quiet hours incl. bad time zone, Telegram deep link, push on/off posts and
+  deletes the subscription).
+- Decisions: quiet hours default to 22:00–07:00 in the browser's time zone.
+  Push is per browser ("On in this browser"), the server count shows all of
+  the user's browsers. The service worker opens only same-origin URLs.
+  E2E replaces `PushManager` in the page because headless Chromium has no
+  push service; the real service worker still registers.
+- Follow-ups: live check needs owner VAPID keys + Telegram bot.
+- PR / commit: see PR "F-031b: Web alert settings + browser push"
+
 ## 2026-12-09 · F-031 · Notifications: Telegram + browser push
 - Status: DONE (API + worker; web settings page split to F-031b)
 - What changed: core `INotificationChannel` / `ChannelTarget`,

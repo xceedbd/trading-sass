@@ -208,6 +208,11 @@ or AI vendor = **one new class**, no changes to services.
 - API `/notifications`: settings + preferences, one-time `t.me` deep link
   (`AuthToken` TELEGRAM_LINK, 15 min) redeemed by the bot webhook
   (`X-Telegram-Bot-Api-Secret-Token`), push subscriptions, in-app list.
+- Web `/settings/alerts` (F-031b): preferences form (quiet hours default to
+  the browser's time zone), Connect Telegram, and `PushRegistrar`
+  (`@/lib/notifications`) which registers `public/sw.js` and posts the
+  `PushSubscription` JSON. The service worker shows `{ title, body, url }`
+  and only opens same-origin URLs on click.
 
 ### AI explanations (`packages/llm`, worker `explanation` queue, F-029)
 

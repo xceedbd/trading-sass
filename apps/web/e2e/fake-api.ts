@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { FakeNotifications } from './fake-notifications';
 
 /** Must match NEXT_PUBLIC_API_URL baked into the build (default below). */
 export const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000/api/v1';
@@ -26,6 +27,8 @@ export interface FakeApiOptions {
   signedInAs?: 'CUSTOMER' | 'ADMIN';
   /** The customer has an active plan with this many pairs (my-pairs page). */
   activePlanMaxSymbols?: number;
+  /** VAPID key the settings endpoint returns (null: push not configured). */
+  pushPublicKey?: string | null;
 }
 
 interface FakeSymbol {
@@ -51,6 +54,7 @@ export class FakeApi {
   private signedIn: boolean;
   private invoice: Record<string, unknown> | null = null;
   private mySymbols: { symbolId: string; styles: string[] }[] = [];
+  readonly notifications: FakeNotifications;
   private readonly symbols: FakeSymbol[] = [
     {
       id: 'sym_xau',
@@ -82,6 +86,7 @@ export class FakeApi {
 
   constructor(private readonly options: FakeApiOptions = {}) {
     this.signedIn = options.signedInAs !== undefined;
+    this.notifications = new FakeNotifications(options.pushPublicKey ?? null);
   }
 
   async install(page: Page): Promise<void> {
@@ -148,6 +153,8 @@ export class FakeApi {
     if (admin !== null) return admin;
 
     if (path === '/me/symbols') return this.mySymbolsResponse(method, body);
+    const notifications = this.notifications.respond(method, path, body);
+    if (notifications !== null) return notifications;
     if (path === '/consents/eligibility') {
       return ok({ canSubscribe: true, reasons: [], missingConsents: [] });
     }
