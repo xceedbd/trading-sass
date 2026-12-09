@@ -1,12 +1,5 @@
 import 'reflect-metadata';
-import {
-  BrokerAuthError,
-  type BrokerAccountInfo,
-  type BrokerAccountStatus,
-  type IBrokerGateway,
-  type ProvisionAccountRequest,
-  type ProvisionResult,
-} from '@app/broker-gateway';
+import { BrokerAuthError, type IBrokerGateway } from '@app/broker-gateway';
 import { LoggerFactory, RecordingMailer } from '@app/core';
 import { DatabaseClient, Prisma, type PrismaClient } from '@app/database';
 import type { Express } from 'express';
@@ -14,71 +7,12 @@ import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeBroker } from '../../../__tests__/fake-broker.js';
 import { buildTestApp } from '../../../__tests__/test-app.js';
 
 const dbUrl = process.env['TEST_DATABASE_URL'];
 const PASSWORD = 'Str0ng-passphrase';
 const BROKER_PASSWORD = 'MT-secret-9f8e7d';
-
-/** Stands in for MetaApi; scripted per test. */
-class FakeBroker implements IBrokerGateway {
-  readonly provider = 'METAAPI' as const;
-  readonly provisions: ProvisionAccountRequest[] = [];
-  readonly removed: string[] = [];
-  readonly deployed: string[] = [];
-  next: (ProvisionResult | Error)[] = [];
-  status: BrokerAccountStatus['state'] = 'DEPLOYED';
-  connection: BrokerAccountStatus['connectionStatus'] = 'CONNECTED';
-  info: BrokerAccountInfo = {
-    broker: 'Exness Technologies Ltd',
-    server: 'Exness-MT5Trial8',
-    currency: 'USD',
-    balance: '1000',
-    equity: '1012.5',
-    margin: '0',
-    freeMargin: '1012.5',
-    leverage: 200,
-    tradeAllowed: true,
-    type: 'ACCOUNT_TRADE_MODE_DEMO',
-  };
-
-  provisionAccount(req: ProvisionAccountRequest): Promise<ProvisionResult> {
-    this.provisions.push(req);
-    const next = this.next.shift() ?? {
-      status: 'created',
-      providerAccountId: `ma-${randomUUID()}`,
-    };
-    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
-  }
-  deployAccount(id: string): Promise<void> {
-    this.deployed.push(id);
-    return Promise.resolve();
-  }
-  undeployAccount(): Promise<void> {
-    return Promise.resolve();
-  }
-  removeAccount(id: string): Promise<void> {
-    this.removed.push(id);
-    return Promise.resolve();
-  }
-  getAccountStatus(id: string): Promise<BrokerAccountStatus> {
-    return Promise.resolve({
-      providerAccountId: id,
-      state: this.status,
-      connectionStatus: this.connection,
-      region: 'london',
-    });
-  }
-  getAccountInfo(): Promise<BrokerAccountInfo> {
-    return Promise.resolve(this.info);
-  }
-  getCandles(): Promise<never> {
-    return Promise.reject(new Error('not used'));
-  }
-  getPrice(): Promise<never> {
-    return Promise.reject(new Error('not used'));
-  }
-}
 
 describe('broker accounts without a session or gateway', () => {
   it('needs sign-in', async () => {

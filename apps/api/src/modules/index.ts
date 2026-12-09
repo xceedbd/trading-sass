@@ -11,6 +11,7 @@ import { RiskModule } from './risk/index.js';
 import { SettingsModule } from './settings/index.js';
 import { SignalsModule } from './signals/index.js';
 import { SymbolsModule } from './symbols/index.js';
+import { TradesModule } from './trades/index.js';
 import { UserSymbolsModule } from './user-symbols/index.js';
 
 /** Every feature module, in load order. New modules are added here. */
@@ -26,6 +27,7 @@ export const createModules = (): BaseModule[] => [
   new BrokerAccountsModule(),
   new RiskModule(),
   new SignalsModule(),
+  new TradesModule(),
   new NotificationsModule(),
   new BacktestsModule(),
 ];

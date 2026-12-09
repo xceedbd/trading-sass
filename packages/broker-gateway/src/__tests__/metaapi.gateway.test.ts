@@ -4,6 +4,8 @@ import {
   BrokerAuthError,
   BrokerNotReadyError,
   BrokerServerNotFoundError,
+  BrokerSymbolNotFoundError,
+  BrokerTradeRejectedError,
   MetaApiGateway,
 } from '../index.js';
 
@@ -328,5 +330,149 @@ describe('MetaApiGateway terminal and market data', () => {
     await expect(gatewayWith(fetchFn).getPrice(ACCOUNT, 'EURUSDm')).rejects.toBeInstanceOf(
       ExternalServiceError,
     );
+  });
+});
+
+describe('MetaApiGateway trading', () => {
+  const order = {
+    clientId: 'T0123456789abcdef0123',
+    symbol: 'EURUSDm',
+    direction: 'BUY' as const,
+    orderType: 'LIMIT' as const,
+    volume: '0.25',
+    openPrice: '1.05',
+    stopLoss: '1.048',
+    takeProfit: '1.056',
+  };
+
+  it('reads the symbol specification as decimal strings', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () =>
+        json(200, {
+          symbol: 'XAUUSDm',
+          tickSize: 0.001,
+          minVolume: 0.01,
+          maxVolume: 200,
+          volumeStep: 0.01,
+          contractSize: 100,
+          digits: 3,
+          profitCurrency: 'USD',
+        }),
+    });
+    await expect(gatewayWith(fetchFn).getSymbolSpec(ACCOUNT, 'XAUUSDm')).resolves.toEqual({
+      symbol: 'XAUUSDm',
+      digits: 3,
+      tickSize: '0.001',
+      contractSize: '100',
+      minVolume: '0.01',
+      maxVolume: '200',
+      volumeStep: '0.01',
+      profitCurrency: 'USD',
+    });
+    expect(urlOf(fetchFn.mock.calls.at(-1)![0])).toBe(
+      `${CLIENT}/users/current/accounts/${ACCOUNT}/symbols/XAUUSDm/specification`,
+    );
+  });
+
+  it('maps an unknown symbol to BrokerSymbolNotFoundError', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () => json(404, { error: 'NotFoundError', message: 'Symbol not found' }),
+    });
+    await expect(gatewayWith(fetchFn).getSymbolSpec(ACCOUNT, 'NOPE')).rejects.toBeInstanceOf(
+      BrokerSymbolNotFoundError,
+    );
+  });
+
+  it('sends a pending order once with our client id', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () =>
+        json(200, {
+          numericCode: 10008,
+          stringCode: 'TRADE_RETCODE_PLACED',
+          message: 'Order placed',
+          orderId: '46870472',
+        }),
+    });
+    await expect(gatewayWith(fetchFn).placeOrder(ACCOUNT, order)).resolves.toEqual({
+      retcode: 10008,
+      orderId: '46870472',
+      positionId: null,
+    });
+    const [url, init] = fetchFn.mock.calls.at(-1)!;
+    expect(urlOf(url)).toBe(`${CLIENT}/users/current/accounts/${ACCOUNT}/trade`);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({
+      actionType: 'ORDER_TYPE_BUY_LIMIT',
+      symbol: 'EURUSDm',
+      volume: 0.25,
+      openPrice: 1.05,
+      stopLoss: 1.048,
+      takeProfit: 1.056,
+      clientId: 'T0123456789abcdef0123',
+    });
+  });
+
+  it('sends a market sell without an open price', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () =>
+        json(200, {
+          numericCode: 10009,
+          stringCode: 'TRADE_RETCODE_DONE',
+          orderId: 1,
+          positionId: 2,
+        }),
+    });
+    const { openPrice: _unused, ...market } = order;
+    const result = await gatewayWith(fetchFn).placeOrder(ACCOUNT, {
+      ...market,
+      direction: 'SELL',
+      orderType: 'MARKET',
+      stopLoss: '1.06',
+      takeProfit: '1.04',
+    });
+    expect(result).toEqual({ retcode: 10009, orderId: '1', positionId: '2' });
+    const body = JSON.parse(fetchFn.mock.calls.at(-1)![1]?.body as string);
+    expect(body.actionType).toBe('ORDER_TYPE_SELL');
+    expect(body).not.toHaveProperty('openPrice');
+  });
+
+  it('turns an MT error inside HTTP 200 into a rejection', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () =>
+        json(200, {
+          numericCode: 10019,
+          stringCode: 'TRADE_RETCODE_NO_MONEY',
+          message: 'Not enough money',
+        }),
+    });
+    const error = await gatewayWith(fetchFn)
+      .placeOrder(ACCOUNT, order)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BrokerTradeRejectedError);
+    expect(error).toMatchObject({ statusCode: 422, retcode: 10019 });
+  });
+
+  it('never retries an order on a server error', async () => {
+    const trade = vi.fn(() => json(503, { message: 'unavailable' }));
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [`${CLIENT}/users/current/accounts/${ACCOUNT}/trade`]: trade,
+    });
+    await expect(gatewayWith(fetchFn).placeOrder(ACCOUNT, order)).rejects.toBeInstanceOf(
+      ExternalServiceError,
+    );
+    expect(trade).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a client id longer than MetaApi allows', async () => {
+    const fetchFn = fakeMetaApi({ [PROVISIONING]: () => json(200, deployedAccount) });
+    await expect(
+      gatewayWith(fetchFn).placeOrder(ACCOUNT, { ...order, clientId: 'x'.repeat(27) }),
+    ).rejects.toBeInstanceOf(RangeError);
   });
 });

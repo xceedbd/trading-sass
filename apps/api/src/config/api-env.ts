@@ -52,6 +52,14 @@ export const apiEnvSchema = baseEnvSchema.extend({
   // --- Alerts (F-031). Telegram linking needs all three; push needs the public key. ---
   /** MetaApi.cloud token for customers' broker accounts (F-034); connecting is off without it. */
   METAAPI_TOKEN: z.string().min(1).optional(),
+  /**
+   * Orders on real-money (non-demo) accounts. Off until launch: during
+   * development only demo accounts may trade (CLAUDE.md §7).
+   */
+  ALLOW_LIVE_TRADING: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
   /** Bot username without @, for t.me deep links. */
   TELEGRAM_BOT_USERNAME: z

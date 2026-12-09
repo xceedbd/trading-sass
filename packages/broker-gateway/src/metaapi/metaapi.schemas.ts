@@ -56,6 +56,26 @@ export const priceSchema = z.looseObject({
   time: z.iso.datetime({ offset: true }),
 });
 
+export const symbolSpecSchema = z.looseObject({
+  symbol: z.string(),
+  digits: z.number().int(),
+  tickSize: decimal,
+  contractSize: decimal,
+  minVolume: decimal,
+  maxVolume: decimal,
+  volumeStep: decimal,
+  profitCurrency: z.string().optional(),
+});
+
+/** Answer to POST /trade; HTTP 200 also carries MT errors, so read `numericCode`. */
+export const tradeResponseSchema = z.looseObject({
+  numericCode: z.number().int(),
+  stringCode: z.string(),
+  message: z.string().default(''),
+  orderId: z.union([z.string(), z.number()]).transform(String).optional(),
+  positionId: z.union([z.string(), z.number()]).transform(String).optional(),
+});
+
 /** MetaApi error body: `details` is a code string or a list of validation issues. */
 export const errorBodySchema = z.looseObject({
   error: z.string().optional(),

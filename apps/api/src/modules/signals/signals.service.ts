@@ -129,7 +129,8 @@ export class SignalsService extends BaseService {
     };
   }
 
-  private async visible(caller: AuthContext, id: string): Promise<SignalWithSymbol> {
+  /** The signal row if the caller may see it, else 404 (used by trades too). */
+  async visible(caller: AuthContext, id: string): Promise<SignalWithSymbol> {
     const signal = await this.repo.findWithSymbol(id);
     const scope = await this.scope(caller);
     const allowed =

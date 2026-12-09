@@ -17,6 +17,35 @@ Template:
 
 ---
 
+## 2026-12-09 · F-036 · Manual trade from signal (pre-filled, editable)
+- Status: DONE (live demo-account run pending owner METAAPI_TOKEN)
+- What changed: `IBrokerGateway.getSymbolSpec` + `placeOrder` (MetaApi
+  POST /trade, retcodes 10008/10009/10010 accepted, MT errors inside HTTP
+  200 → `BrokerTradeRejectedError`, never retried; `MetaApiOrders`);
+  `@app/trading` `QuoteConverter`; shared `trades.ts` DTOs; API env
+  `ALLOW_LIVE_TRADING`; API module `trades` (`TradeAccounts`,
+  `TradeTicketService`, `TradesService`, repository, mapper, docs);
+  `SignalsService.visible` public; shared test `FakeBroker`; web
+  `BrokerAccountsApi`, `TradesApi`, `lib/trades/trade-ticket.ts`, ticket card
+  on `/signals/[id]` for PENDING/TRIGGERED signals.
+- Tests: gateway 7 new (spec, unknown symbol, limit + market bodies, MT
+  rejection, no retry on 503, clientId length); trading 4 (conversion);
+  API 10 (LIMIT/MARKET pre-fill + lot, idempotent place, market fill events,
+  lot rules, REJECTED, FAILED not resent, live + read-only blocked, scoping);
+  web unit 3 + E2E 3 (pre-filled ticket, rejection then fresh key, SL side
+  check, no-account hint).
+- Decisions: the trade row is written before the order so double clicks
+  and retries can't double-order; the MT clientId is the trade id (≤ 26
+  chars) so a later sync can match positions after an unclear answer. Lots
+  must be on the broker's step (never rounded for the customer). Manual
+  trades are not blocked by the daily loss halt or kill switch (those stop
+  auto trading, FR-26/28). Real-money accounts stay blocked until the owner
+  sets ALLOW_LIVE_TRADING=true at launch.
+- Follow-ups: position/close sync and TP1 management (F-038); trades
+  history page (F-039); run once against an Exness demo with the owner's
+  METAAPI_TOKEN.
+- PR / commit: see PR "F-036: Manual trade from signal"
+
 ## 2026-12-09 · F-035 · Risk settings, position sizing, daily loss limit, kill switch
 - Status: DONE (API + domain; web risk page in F-039)
 - What changed: new pkg `@app/trading` (`PositionSizer`, `TradingDay`,

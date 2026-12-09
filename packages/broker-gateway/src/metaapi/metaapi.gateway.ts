@@ -1,4 +1,4 @@
-import type { Logger } from '@app/core';
+import { ExternalServiceError, type Logger } from '@app/core';
 import type { Timeframe } from '@app/shared';
 import { createHash } from 'node:crypto';
 import type {
@@ -8,20 +8,26 @@ import type {
   BrokerCandle,
   BrokerConnectionStatus,
   BrokerPrice,
+  BrokerSymbolSpec,
   CandleQuery,
   IBrokerGateway,
+  PlaceOrderRequest,
+  PlaceOrderResult,
   ProvisionAccountRequest,
   ProvisionResult,
 } from '../broker-gateway.js';
-import { BrokerNotReadyError } from '../broker.errors.js';
+import { BrokerNotReadyError, BrokerSymbolNotFoundError } from '../broker.errors.js';
 import { MetaApiHttpClient, type MetaApiClientOptions } from './metaapi-http.client.js';
 import { METAAPI_TIMEFRAMES } from './metaapi-timeframes.js';
+import { MetaApiOrders } from './metaapi-orders.js';
 import {
   accountInformationSchema,
   accountSchema,
   candlesSchema,
   createAccountSchema,
   priceSchema,
+  symbolSpecSchema,
+  tradeResponseSchema,
 } from './metaapi.schemas.js';
 
 export interface MetaApiConfig {
@@ -216,6 +222,54 @@ export class MetaApiGateway implements IBrokerGateway {
       { query: { keepSubscription: true }, schema: priceSchema },
     );
     return { symbol: price.symbol, bid: price.bid, ask: price.ask, time: new Date(price.time) };
+  }
+
+  async getSymbolSpec(providerAccountId: string, symbol: string): Promise<BrokerSymbolSpec> {
+    const { client } = await this.clientsFor(providerAccountId);
+    try {
+      const spec = await client.call(
+        'GET',
+        `${MetaApiGateway.accountPath(providerAccountId)}/symbols/${encodeURIComponent(symbol)}/specification`,
+        { schema: symbolSpecSchema },
+      );
+      return {
+        symbol: spec.symbol,
+        digits: spec.digits,
+        tickSize: spec.tickSize,
+        contractSize: spec.contractSize,
+        minVolume: spec.minVolume,
+        maxVolume: spec.maxVolume,
+        volumeStep: spec.volumeStep,
+        profitCurrency: spec.profitCurrency ?? null,
+      };
+    } catch (error) {
+      if (error instanceof ExternalServiceError && error.upstreamStatus === 404) {
+        throw new BrokerSymbolNotFoundError(symbol);
+      }
+      throw error;
+    }
+  }
+
+  /** POST /trade, never retried here (see `MetaApiOrders` for the body and retcodes). */
+  async placeOrder(providerAccountId: string, order: PlaceOrderRequest): Promise<PlaceOrderResult> {
+    const body = MetaApiOrders.body(order);
+    const { client } = await this.clientsFor(providerAccountId);
+    const res = await client.call(
+      'POST',
+      `${MetaApiGateway.accountPath(providerAccountId)}/trade`,
+      {
+        retry: false,
+        schema: tradeResponseSchema,
+        body,
+      },
+    );
+    if (!MetaApiOrders.accepted(res.numericCode)) {
+      this.logger.warn(
+        { providerAccountId, retcode: res.numericCode, code: res.stringCode },
+        'MetaApi order rejected',
+      );
+    }
+    return MetaApiOrders.result(res);
   }
 
   /** Region hosts for an account; the region comes from the provisioning API once. */
