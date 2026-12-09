@@ -17,6 +17,29 @@ Template:
 
 ---
 
+## 2026-12-09 · F-023 · Engine: ranges, premium/discount, Bollinger range
+- Status: DONE
+- What changed: `packages/analysis-engine/src/ranges`: `RangeDetector`
+  (formation, deviations, breakout; `asZoneInputs` for `ZoneDetector`),
+  `PremiumDiscount` (EQ / premium / discount / extremes, integer maths),
+  `DealingRange.current` (protected level → extreme in a trend, else the
+  active range), `BollingerRangeDetector` (BB, squeeze regime, re-entry
+  signals); `RangeConfig`.
+- Tests: 19 new engine tests (102 total): formation, min candles/touches,
+  height limit, trend ≠ range, wick and close deviations, breakout by
+  distance and by time, next range after breakout, zone inputs, premium/
+  discount bands, dealing range in trend and range, BB maths, squeeze
+  signal, no signal outside squeeze, and prefix tests for both detectors.
+- Decisions: a range forms at the first bar whose last `minRangeCandles`
+  bars qualify; bounds stay fixed (deviations do not widen them); a "touch"
+  is a wick within 0.1 ATR of the boundary (proposed, not in the rules);
+  separate touch episodes are counted. Deviation size is checked exactly
+  (distance × 100 ≤ 25 × height). The BB regime is judged on the bar before
+  the close outside, because the spike itself widens the bands. Range
+  deviation / reversal strategies become signals in F-026.
+- Follow-ups / open questions: owner to confirm the touch tolerance.
+- PR / commit: F-023 PR
+
 ## 2026-12-09 · F-019 · Market data: backfill, live M1, resampling
 - Status: DONE (live run waits for the owner's MetaApi token + feed account)
 - What changed: new package `@app/market-data`: `TimeBuckets` (broker

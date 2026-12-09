@@ -26,3 +26,8 @@ export * from './liquidity/pool-tracker.js';
 export * from './liquidity/equal-levels-finder.js';
 export * from './liquidity/trendline-finder.js';
 export * from './liquidity/liquidity-detector.js';
+export * from './config/range-config.js';
+export * from './ranges/types.js';
+export * from './ranges/range-detector.js';
+export * from './ranges/premium-discount.js';
+export * from './ranges/bollinger-range-detector.js';
