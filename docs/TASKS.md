@@ -17,6 +17,31 @@ Template:
 
 ---
 
+## 2026-12-09 · F-021 · Engine: supply & demand zones
+- Status: DONE
+- What changed: `packages/analysis-engine/src/zones`: `FvgDetector`,
+  `PivotZoneBuilder` (single/multi-candle pivots from BOS/CHoCH impulses,
+  range + internal-range zones), `ZoneLifecycle` (fresh/tested/mitigated/
+  invalid, breakers), `ZoneScorer` (0–100), `ZoneDetector` (composite, roles
+  extreme/decisional), `PoiSelector`; `ZoneConfig` (zod, DETECTION_RULES
+  defaults, score weights must sum to 100).
+- Tests: 27 new engine tests (66 total): FVG find/fill/min size, single vs
+  multi pivot, zone bounds modes, impulse threshold, supply mirror, range
+  zones, every validity state, breaker on CHoCH and no breaker without a
+  break, extreme/decisional, score with and without context, POI selection,
+  and a prefix test proving zones never repaint.
+- Decisions: impulse = net body move from the first impulse candle's open
+  ≥ 1.5 ATR within ≤ 3 candles, searched inside the breaking leg (between
+  the protected level and the break). `auto` pivot mode prefers a
+  multi-candle base when one exists. CHoCH breaks also create zones. A
+  breaker needs the next structure event after the close-through to go the
+  same way (§9 flip = §3 breaker). Extreme = zone of the first break of the
+  current trend run, decisional = zone of the latest. Ranges (F-023) and
+  sweeps (F-022) are optional inputs until those detectors exist.
+- Follow-ups / open questions: F-023 feeds `ranges` and `dealingRange`, F-022
+  feeds `sweeps`; owner may tune impulse/base thresholds after backtests.
+- PR / commit: F-021 PR
+
 ## 2026-12-09 · F-020 · Engine: swings and market structure
 - Status: DONE
 - What changed: `packages/analysis-engine` gets its core: `Candle` /
