@@ -97,3 +97,10 @@ export class ConfigError extends AppError {
     super(message, 500, { code: 'CONFIG_ERROR', details: { issues }, expose: false });
   }
 }
+
+/** A webhook whose signature is missing or doesn't match (never processed). */
+export class InvalidSignatureError extends AppError {
+  constructor(service: string) {
+    super(`${service}: invalid webhook signature`, 401, { code: 'INVALID_SIGNATURE' });
+  }
+}

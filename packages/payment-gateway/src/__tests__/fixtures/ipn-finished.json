@@ -1,0 +1,20 @@
+{
+  "payment_id": 5077125051,
+  "invoice_id": 4522625843,
+  "payment_status": "finished",
+  "pay_address": "TNDFkiSmBQorNFacb3735q8MnT29sn8BLn",
+  "price_amount": 49,
+  "price_currency": "usd",
+  "pay_amount": 49.123456,
+  "actually_paid": 49.123456,
+  "actually_paid_at_fiat": 0,
+  "pay_currency": "usdttrc20",
+  "order_id": "clinv0000000000000000001",
+  "order_description": "Starter plan, 30 days",
+  "purchase_id": "5837122679",
+  "created_at": "2026-12-09T12:00:00.000Z",
+  "updated_at": "2026-12-09T12:10:00.000Z",
+  "outcome_amount": 48.5,
+  "outcome_currency": "usdttrc20",
+  "fee": { "currency": "usdttrc20", "depositFee": 0, "withdrawalFee": 0, "serviceFee": 0.24 }
+}
