@@ -88,9 +88,11 @@ pnpm db:migrate               # prisma migrate dev
 pnpm db:seed
 pnpm dev                      # all apps (turbo)
 pnpm lint && pnpm typecheck && pnpm test
+pnpm format            # prettier --write (format:check in CI)
 pnpm --filter @app/analysis-engine test
 ```
-(Created in F-001/F-004; keep this list in sync with `package.json`.)
+(Node ≥ 22.12, pnpm 10 via corepack. TypeScript pinned to ~6.0 until
+typescript-eslint supports TS 7. Created in F-001/F-004; keep this list in sync with `package.json`.)
 
 ## 6. Development loop (run this every session, repeat until done)
 
