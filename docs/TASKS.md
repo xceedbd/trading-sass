@@ -17,6 +17,29 @@ Template:
 
 ---
 
+## 2026-12-09 · F-001 · Monorepo setup
+- Status: DONE
+- What changed: root `package.json` (pnpm 10 + Turborepo 2 scripts),
+  `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict,
+  NodeNext, decorators for tsyringe), `eslint.config.mjs` (flat config,
+  typescript-eslint strict type-checked, `no-explicit-any`, `no-console`),
+  Prettier, `.editorconfig`, `.nvmrc`, `.npmrc`, `.env.example`. Library
+  packages `@app/core`, `@app/shared`, `@app/analysis-engine`,
+  `@app/backtester`, `@app/broker-gateway` with build/typecheck/test scripts
+  and a smoke test each; `@app/database` package stub (schema untouched).
+- Tests: `pnpm lint && pnpm typecheck && pnpm test && pnpm build &&
+  pnpm format:check` all green (5 packages, 5 smoke tests). Checked that
+  ESLint rejects `any`.
+- Decisions: TypeScript pinned to `~6.0` because typescript-eslint 8.75
+  supports TS < 6.1 (TS 7 is out). ESM packages (`"type": "module"`) built
+  with `tsc` to `dist/`. Prettier ignores `*.md` so hand-written docs keep
+  their layout. Apps (`apps/api`, `apps/worker`, `apps/web`) are created in
+  F-006/F-007/F-008, not here.
+- Follow-ups / open questions: PR #1 (docs) must merge before this PR.
+  Session branch policy required `claude/project-thread-s2n8d5` instead of
+  `feat/F-001-monorepo`.
+- PR / commit: see PR "F-001: Monorepo setup"
+
 ## 2026-12-09 · T-001 · Systems analysis, architecture, schema, dev loop
 - Status: DONE (awaiting owner review)
 - What changed: added `docs/RESEARCH.md`, `docs/SPEC.md`,
