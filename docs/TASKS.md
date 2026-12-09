@@ -17,6 +17,29 @@ Template:
 
 ---
 
+## 2026-12-09 · F-030 · Pair selection with plan limits (EntitlementService)
+- Status: DONE
+- What changed: `@app/billing`: `EntitlementPolicy` (pure rules),
+  `EntitlementService` (`forUser`, `replaceSelection`, `isEntitled`,
+  `entitledUsers(symbolId, style)`), `UserSymbolRepository`,
+  `SymbolSelectionError` (422); shared `userSymbolsUpdateSchema`,
+  `MySymbolsDto`; API module `user-symbols` (`GET/PUT /me/symbols`); web
+  page `/symbols` ("My pairs", header link), `MySymbolsApi`,
+  `lib/symbols/selection.ts`.
+- Tests: billing 8 policy unit + 4 MySQL (limit, styles, no subscription,
+  downgrade, fan-out list); API 3 (401, 402, save / 422 limit / 422 style /
+  400 duplicate / downgrade then keep); web 5 unit + 2 Playwright.
+- Decisions: signals go to TRIAL, ACTIVE and GRACE subscriptions. Saving
+  replaces the whole list (PUT) and needs one of those (402 otherwise). A
+  pair can only follow styles its plan includes. After a downgrade the
+  stored picks stay; the oldest `maxSymbols` keep signals and the page asks
+  the user to choose (FR-9) — nothing is deleted for them. Kept pairs keep
+  their original pick time (their place in that order).
+- Follow-ups: F-032 dispatch uses `entitledUsers`; onboarding wizard (FR-5)
+  can embed the same picker; plan change flow is still 409 pending owner
+  proration rules (F-015).
+- PR / commit: F-030 PR
+
 ## 2026-12-09 · F-029 · AI signal explanations (grounded)
 - Status: DONE
 - What changed: core `ILlmClient` / `LlmError` (kind + retryable),

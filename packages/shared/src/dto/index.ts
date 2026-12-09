@@ -6,3 +6,4 @@ export * from './plans.js';
 export * from './symbols.js';
 export * from './trading.js';
 export * from './backtests.js';
+export * from './user-symbols.js';
