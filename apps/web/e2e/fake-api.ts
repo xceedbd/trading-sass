@@ -1,8 +1,15 @@
 import type { Page, Route } from '@playwright/test';
 import { FakeNotifications } from './fake-notifications';
 import { FakeSignals } from './fake-signals';
-import { FakeAccounts } from './fake-accounts';
+import { FakeAccounts, GOOD_CODE } from './fake-accounts';
 import { FakeTrades } from './fake-trades';
+
+type Reply = [number, unknown];
+const okReply = (data: unknown): Reply => [200, { success: true, data }];
+const failReply = (status: number, code: string, message: string): Reply => [
+  status,
+  { success: false, error: { code, message, requestId: 'e2e' } },
+];
 
 /** Must match NEXT_PUBLIC_API_URL baked into the build (default below). */
 export const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000/api/v1';
@@ -32,6 +39,8 @@ export interface FakeApiOptions {
   activePlanMaxSymbols?: number;
   /** VAPID key the settings endpoint returns (null: push not configured). */
   pushPublicKey?: string | null;
+  /** The signed-in user already has two-factor authentication on. */
+  twoFactorEnabled?: boolean;
 }
 
 interface FakeSymbol {
@@ -55,6 +64,8 @@ interface FakeSymbol {
 export class FakeApi {
   readonly requests: { method: string; path: string; body: unknown }[] = [];
   private signedIn: boolean;
+  /** Two-factor state; changed by the fake `/auth/2fa/*` routes. */
+  twoFactorEnabled: boolean;
   private invoice: Record<string, unknown> | null = null;
   private mySymbols: { symbolId: string; styles: string[] }[] = [];
   readonly notifications: FakeNotifications;
@@ -92,6 +103,7 @@ export class FakeApi {
 
   constructor(private readonly options: FakeApiOptions = {}) {
     this.signedIn = options.signedInAs !== undefined;
+    this.twoFactorEnabled = options.twoFactorEnabled ?? false;
     this.notifications = new FakeNotifications(options.pushPublicKey ?? null);
   }
 
@@ -166,6 +178,8 @@ export class FakeApi {
     if (signals !== null) return signals;
     const notifications = this.notifications.respond(method, path, body);
     if (notifications !== null) return notifications;
+    const twoFactor = method === 'POST' ? this.twoFactor(path, body) : null;
+    if (twoFactor !== null) return twoFactor;
     const accounts = this.accounts.respond(method, path, body);
     if (accounts !== null) return accounts;
     const trades = this.trades.respond(method, path, body);
@@ -291,8 +305,35 @@ export class FakeApi {
         role: this.options.signedInAs ?? 'CUSTOMER',
         status: 'PENDING_VERIFICATION',
         emailVerified: false,
-        twoFactorEnabled: false,
+        twoFactorEnabled: this.twoFactorEnabled,
       },
     };
+  }
+
+  /** `/auth/2fa/*` (F-011): code `GOOD_CODE` is valid, password `correct-horse` for disabling. */
+  private twoFactor(path: string, body: unknown): Reply | null {
+    const dto = (body ?? {}) as { code?: string; password?: string };
+    if (path === '/auth/2fa/setup') {
+      return okReply({
+        secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
+        otpauthUrl:
+          'otpauth://totp/TradingSaaS:e2e%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=TradingSaaS',
+      });
+    }
+    if (path === '/auth/2fa/enable' || path === '/auth/2fa/disable') {
+      if (dto.code !== GOOD_CODE) {
+        return failReply(
+          400,
+          'INVALID_TWO_FACTOR_CODE',
+          'That code is not valid. Try the newest one.',
+        );
+      }
+      if (path === '/auth/2fa/disable' && dto.password !== 'correct-horse') {
+        return failReply(400, 'INVALID_CREDENTIALS', 'Wrong password');
+      }
+      this.twoFactorEnabled = path === '/auth/2fa/enable';
+      return okReply(this.session().user);
+    }
+    return null;
   }
 }

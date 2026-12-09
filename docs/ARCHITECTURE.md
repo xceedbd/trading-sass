@@ -409,7 +409,9 @@ class composed from detectors + a versioned `EngineConfig`. Rules are in
   `/accounts` (connect, refresh, remove with a second click, auto-trading
   switch with 2FA code + risk terms), `/risk` (today's daily-loss state +
   settings form on the shared `riskSettingsSchema`), `/trades` (open/pending
-  and history, net result added in integer cents, refetch every 15 s).
+  and history, net result added in integer cents, refetch every 15 s),
+  `/settings/security` (F-039b: 2FA setup with a QR code drawn in the
+  browser by `qrcode`, confirm, disable with password + code).
 - Form `setValueAs` helpers live in `@/lib/forms` (`optionalNumber`,
   `optionalText`); they also receive default values, which may be numbers.
 - **Shared UI:** `packages/ui` (`@app/ui`): `Button`, `TextField`,

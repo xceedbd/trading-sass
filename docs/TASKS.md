@@ -17,6 +17,22 @@ Template:
 
 ---
 
+## 2026-12-09 · F-039b · Web: security settings (2FA)
+- Status: DONE
+- What changed: `AuthApi` `setupTwoFactor`, `enableTwoFactor`,
+  `disableTwoFactor`; page `/settings/security` (`TwoFactorCard`,
+  `SetupTwoFactor`, `DisableTwoFactor`), `lib/auth/two-factor.ts`
+  (`groupSecret`); `AutoTradingPanel` links to it while 2FA is off; header
+  link; web dependency `qrcode` (+ `@types/qrcode`).
+- Tests: unit 1 (`groupSecret`); E2E 2 (set up with a wrong then a right
+  code, which unlocks the auto-trading switch; turning off needs password +
+  code). Full E2E suite 23 green.
+- Decisions: the QR code is drawn in the browser from the `otpauth://` URL
+  so the secret never goes to a third-party QR service; the session user is
+  updated from the API answer, so the rest of the app sees the change at once.
+- Follow-ups: recovery codes (not in the API yet, F-011 note).
+- PR / commit: see PR "F-039b: Web security settings (2FA)"
+
 ## 2026-12-09 · F-039 · Web: broker accounts, risk settings, trades
 - Status: DONE
 - What changed: web `BrokerAccountsApi` (connect, refresh, auto trading,

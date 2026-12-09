@@ -34,7 +34,7 @@ test('a customer connects an MT5 account, retrying while the broker is detected'
 test('auto trading needs the risk terms and a valid 2FA code, and turns off in one click', async ({
   page,
 }) => {
-  const api = new FakeApi({ signedInAs: 'CUSTOMER' });
+  const api = new FakeApi({ signedInAs: 'CUSTOMER', twoFactorEnabled: true });
   api.trades.accounts = [demoAccount(DEMO)];
   await api.install(page);
   await page.goto('/accounts');

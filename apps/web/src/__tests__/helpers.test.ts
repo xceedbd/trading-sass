@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { invoiceStatus, isInvoiceOpen, subscriptionStatus } from '@/lib/billing/invoice-status';
 import { ApiClientError } from '@/lib/api/api-client';
+import { groupSecret } from '@/lib/auth/two-factor';
 import { errorCode, errorMessage } from '@/lib/errors';
 import { formatUsd, safeNextPath } from '@/lib/format';
 
@@ -49,5 +50,12 @@ describe('form value helpers', () => {
     expect(optionalText(null)).toBeUndefined();
     expect(optionalText('  ')).toBeUndefined();
     expect(optionalText('Gold')).toBe('Gold');
+  });
+});
+
+describe('groupSecret', () => {
+  it('groups a 2FA secret in fours for typing', () => {
+    expect(groupSecret('JBSWY3DPEHPK3PXPAB')).toBe('JBSW Y3DP EHPK 3PXP AB');
+    expect(groupSecret('')).toBe('');
   });
 });
