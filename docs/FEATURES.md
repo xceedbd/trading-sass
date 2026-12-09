@@ -77,7 +77,7 @@ Rules:
 |---|---|---|---|---|---|
 | F-034 | Broker accounts module: connect (provision via MetaApi, password never stored), status sync, remove | F-017, F-010 | DONE | Test asserts no password persisted/logged | API `/broker-accounts` (list, connect 201/202, `/:id/refresh`, delete); plan `maxBrokerAccounts`; access type from `tradeAllowed`. Open positions + periodic worker sync left for F-039; live check pending owner METAAPI_TOKEN |
 | F-035 | Risk settings + PositionSizer + DailyLossGuard + kill switch | F-034 | DONE | Lot math unit tests incl. lot step & min lot | pkg @app/trading (PositionSizer, DailyLossGuard, KillSwitch, RiskGate); API /risk + admin /risk/kill-switch; web risk page in F-039 |
-| F-036 | Manual trade from signal (pre-filled, editable) | F-035, F-033 | TODO | Demo account E2E | |
+| F-036 | Manual trade from signal (pre-filled, editable) | F-035, F-033 | DONE | Demo account E2E | API `/trades` (preview, place idempotent, list, get); gateway `getSymbolSpec`/`placeOrder`; web ticket on the signal page (E2E with faked API). `ALLOW_LIVE_TRADING=false` ⇒ demo accounts only. Live demo-account run pending owner METAAPI_TOKEN |
 | F-037 | Auto-trading: opt-in consent + 2FA, ExecutionWorker (locks, idempotency, live price re-check, spread check) | F-035, F-032, F-011 | TODO | Never double-orders under retries (test) | |
 | F-038 | TradeManager: 50% at 1:2, SL to entry, sync closes, TradeEvents | F-037 | TODO | Simulated price path tests | |
 | F-039 | Web: broker accounts, risk settings, trades & history pages | F-034..F-038 | TODO | E2E | |

@@ -210,6 +210,20 @@ or AI vendor = **one new class**, no changes to services.
   every auto order. API `/risk` (customer settings + today's state) and
   `/risk/kill-switch` (admin).
 
+### Manual trades (API `trades`, F-036)
+
+- `GET /trades/preview` pre-fills the ticket from a visible signal on one of
+  the customer's TRADING + CONNECTED accounts: live price decides MARKET
+  (entry reached) or LIMIT, the lot comes from `PositionSizer` with the
+  broker's symbol spec and `QuoteConverter` (profit currency → account
+  currency via the broker's own pairs, affixes kept).
+- `POST /trades` stores the trade QUEUED under the client's
+  `idempotencyKey` **before** calling `placeOrder` (clientId = trade id,
+  POST never retried). Rejection ⇒ REJECTED (422); unclear answer ⇒ FAILED
+  (502) and a retry with the same key returns it instead of resending.
+- `ALLOW_LIVE_TRADING` (default false) blocks real-money accounts (403)
+  until launch; development trades only on demo accounts.
+
 ### Alerts (`packages/notifications`, worker `notifications` queue, F-031)
 
 - `Notifier.notify({ userId, type, title, body, url?, signalId? })` stores an

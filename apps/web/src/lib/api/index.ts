@@ -4,6 +4,7 @@ import { publicConfig } from '../config';
 import type { ApiClientOptions } from './api-client';
 import { AuthApi } from './auth-api';
 import { BillingApi } from './billing-api';
+import { BrokerAccountsApi } from './broker-accounts-api';
 import { ConsentsApi } from './consents-api';
 import { HealthApi } from './health-api';
 import { MySymbolsApi } from './my-symbols-api';
@@ -11,10 +12,12 @@ import { NotificationsApi } from './notifications-api';
 import { PlansApi } from './plans-api';
 import { SignalsApi } from './signals-api';
 import { SymbolsApi } from './symbols-api';
+import { TradesApi } from './trades-api';
 
 export * from './api-client';
 export * from './auth-api';
 export * from './billing-api';
+export * from './broker-accounts-api';
 export * from './consents-api';
 export * from './health-api';
 export * from './my-symbols-api';
@@ -22,6 +25,7 @@ export * from './notifications-api';
 export * from './plans-api';
 export * from './signals-api';
 export * from './symbols-api';
+export * from './trades-api';
 
 /** The browser session (access token in memory, refresh token in an httpOnly cookie). */
 export const session = new SessionManager();
@@ -43,6 +47,8 @@ export const api = {
   mySymbols: new MySymbolsApi(options),
   notifications: new NotificationsApi(options),
   signals: new SignalsApi(options),
+  brokerAccounts: new BrokerAccountsApi(options),
+  trades: new TradesApi(options),
 } as const;
 
 session.attach(api.auth);

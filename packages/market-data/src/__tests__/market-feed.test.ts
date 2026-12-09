@@ -31,6 +31,12 @@ class FakeFeed implements IBrokerGateway {
   readonly provider = 'METAAPI' as const;
   m1: OhlcCandle[] = [];
   calls = 0;
+  getSymbolSpec(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  placeOrder(): Promise<never> {
+    return Promise.reject(new Error('feed never trades'));
+  }
 
   getCandles(
     _account: string,

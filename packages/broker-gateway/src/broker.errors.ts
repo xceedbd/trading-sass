@@ -34,3 +34,17 @@ export class BrokerSymbolNotFoundError extends AppError {
     });
   }
 }
+
+/** The terminal refused the order (MT retcode other than placed/done). */
+export class BrokerTradeRejectedError extends AppError {
+  constructor(
+    readonly retcode: number,
+    readonly retcodeName: string,
+    brokerMessage: string,
+  ) {
+    super(`The broker rejected the order: ${brokerMessage}`, 422, {
+      code: ERROR_CODES.BROKER_TRADE_REJECTED,
+      details: { retcode, retcodeName },
+    });
+  }
+}

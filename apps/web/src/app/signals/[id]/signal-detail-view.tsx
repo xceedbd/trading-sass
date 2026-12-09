@@ -12,6 +12,10 @@ import { errorMessage } from '@/lib/errors';
 import { chartLevels } from '@/lib/signals/chart-levels';
 import { formatDateTime, STATUS_LABELS, STYLE_LABELS } from '@/lib/signals/signal-format';
 import { SignalChart } from './signal-chart';
+import { TradeTicket } from './trade-ticket';
+
+/** A signal can still be traded until price leaves the setup. */
+const TRADABLE = new Set(['PENDING', 'TRIGGERED']);
 
 export function SignalDetailView() {
   return <RequireAuth>{() => <SignalLoader />}</RequireAuth>;
@@ -103,6 +107,12 @@ export function SignalDetail({
           </p>
         </Card>
       </div>
+      {TRADABLE.has(signal.status) && (
+        <Card>
+          <h2 className="mb-3 text-lg font-semibold">Trade this signal</h2>
+          <TradeTicket signal={signal} />
+        </Card>
+      )}
       <Card>
         <h2 className="mb-2 text-lg font-semibold">Why this signal</h2>
         {signal.explanation === null ? (

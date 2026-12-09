@@ -80,6 +80,44 @@ export interface BrokerPrice {
   time: Date;
 }
 
+/** Trading rules of one symbol on the customer's broker. Numbers as decimal strings. */
+export interface BrokerSymbolSpec {
+  symbol: string;
+  digits: number;
+  tickSize: string;
+  contractSize: string;
+  minVolume: string;
+  maxVolume: string;
+  volumeStep: string;
+  /** Currency the profit is paid in (e.g. JPY for USDJPY); null when not reported. */
+  profitCurrency: string | null;
+}
+
+export type BrokerOrderType = 'MARKET' | 'LIMIT' | 'STOP';
+
+export interface PlaceOrderRequest {
+  /**
+   * Our id for the trade, stored on the MT order/position (at most 26 chars).
+   * Lets a later sync find the position after an unclear response.
+   */
+  clientId: string;
+  symbol: string;
+  direction: 'BUY' | 'SELL';
+  orderType: BrokerOrderType;
+  volume: string;
+  /** Required for LIMIT/STOP. */
+  openPrice?: string;
+  stopLoss: string;
+  takeProfit: string;
+}
+
+export interface PlaceOrderResult {
+  /** MT retcode: 10008 placed, 10009 done, 10010 partially done. */
+  retcode: number;
+  orderId: string | null;
+  positionId: string | null;
+}
+
 export interface CandleQuery {
   /** Load candles that opened at or before this time (newest first window). Latest when omitted. */
   before?: Date;
@@ -107,4 +145,10 @@ export interface IBrokerGateway {
     query?: CandleQuery,
   ): Promise<BrokerCandle[]>;
   getPrice(providerAccountId: string, symbol: string): Promise<BrokerPrice>;
+  getSymbolSpec(providerAccountId: string, symbol: string): Promise<BrokerSymbolSpec>;
+  /**
+   * Sends one order. Never retried automatically (a retry could open a second
+   * trade); throws `BrokerTradeRejectedError` when the terminal refuses it.
+   */
+  placeOrder(providerAccountId: string, order: PlaceOrderRequest): Promise<PlaceOrderResult>;
 }
