@@ -10,8 +10,19 @@ customers' own MT4/MT5 accounts.
 ```
 corepack enable        # pnpm 10
 pnpm install
+cp .env.example .env
+pnpm services:up       # MySQL 8 + Redis 7 in Docker (waits until healthy)
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
+
+### Local services (Docker)
+| Service | Port | Credentials / notes |
+|---|---|---|
+| MySQL 8.4 | 3306 | db `trading_sass`, user `trading` / `trading` (root: `root`). Also creates `trading_sass_shadow` (Prisma migrate) and `trading_sass_test` (integration tests). UTC, utf8mb4. |
+| Redis 7.4 | 6379 | AOF on, `maxmemory-policy noeviction` (required by BullMQ) |
+
+`pnpm services:down` stops them; `docker compose down -v` also deletes the data.
+Ports can be changed with `MYSQL_PORT` / `REDIS_PORT` in `.env`.
 
 ## Docs
 - [Product spec](docs/SPEC.md)

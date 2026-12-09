@@ -83,7 +83,7 @@ docs/                   spec, architecture, rules, tracker, task log
 ## 5. Commands
 ```
 pnpm install
-docker compose up -d          # MySQL + Redis
+pnpm services:up              # MySQL + Redis (docker compose up -d --wait)
 pnpm db:migrate               # prisma migrate dev
 pnpm db:seed
 pnpm dev                      # all apps (turbo)

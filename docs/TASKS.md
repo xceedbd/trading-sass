@@ -17,6 +17,24 @@ Template:
 
 ---
 
+## 2026-12-09 · F-002 · Docker Compose for MySQL + Redis
+- Status: DONE
+- What changed: `docker-compose.yml` (MySQL 8.4 + Redis 7.4 with healthchecks
+  and named volumes), `docker/mysql/init/01-shadow-db.sql` (creates
+  `trading_sass_shadow` for Prisma migrate and `trading_sass_test` for
+  integration tests), root scripts `services:up` / `services:down`,
+  `.env.example` (shadow/test DB URLs, port overrides), README "Local
+  services" section, CLAUDE.md commands.
+- Tests: `docker compose up -d --wait` → both healthy; MySQL reports
+  time zone `+00:00` and utf8mb4, all 3 databases exist; Redis `PING` →
+  PONG and `maxmemory-policy noeviction`; `prisma db push` of the full schema
+  into the test DB succeeded (27 tables), then the test DB was reset.
+  `pnpm lint && pnpm typecheck && pnpm test` green.
+- Decisions: MySQL 8.4 LTS rather than 8.0; server forced to UTC
+  (CLAUDE.md rule 8); Redis `noeviction` because BullMQ requires it.
+- Follow-ups / open questions: none. Next: F-003 core, F-004 database, F-005 shared.
+- PR / commit: F-002 PR
+
 ## 2026-12-09 · F-001 · Monorepo setup
 - Status: DONE
 - What changed: root `package.json` (pnpm 10 + Turborepo 2 scripts),
