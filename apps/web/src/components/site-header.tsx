@@ -46,6 +46,9 @@ export function SiteHeader() {
               <Link href="/settings/alerts" className="text-text-muted hover:text-text">
                 Alerts
               </Link>
+              <Link href="/settings/security" className="text-text-muted hover:text-text">
+                Security
+              </Link>
               <Link href="/billing" className="text-text-muted hover:text-text">
                 Billing
               </Link>

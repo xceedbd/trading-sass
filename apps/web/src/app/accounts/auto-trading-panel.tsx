@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { api } from '@/lib/api';
+import { useSession } from '@/lib/auth/use-session';
 import { errorMessage } from '@/lib/errors';
 import { BROKER_ACCOUNTS_KEY } from './query-keys';
 
@@ -22,6 +23,8 @@ const turnOnSchema = z.object({
 /** Per-account auto trading switch (F-037): on needs a 2FA code and the risk terms. */
 export function AutoTradingPanel({ account }: { account: BrokerAccountDto }) {
   const [opening, setOpening] = useState(false);
+  const state = useSession();
+  const twoFactorOn = state.status === 'signed-in' && state.user.twoFactorEnabled;
 
   if (account.accessType !== 'TRADING') {
     return (
@@ -32,6 +35,17 @@ export function AutoTradingPanel({ account }: { account: BrokerAccountDto }) {
     );
   }
   if (account.autoTradeEnabled) return <TurnOff account={account} />;
+  if (!twoFactorOn) {
+    return (
+      <p className="text-sm text-text-muted">
+        Auto trading is off. To turn it on, first{' '}
+        <Link href="/settings/security" className="underline">
+          set up two-factor authentication
+        </Link>
+        .
+      </p>
+    );
+  }
   if (!opening) {
     return (
       <div className="flex flex-wrap items-center gap-3">

@@ -1,10 +1,12 @@
 import type {
   AuthSession,
   AuthUser,
+  DisableTwoFactorDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterDto,
   ResetPasswordDto,
+  TwoFactorSetup,
 } from '@app/shared';
 import { ApiClient } from './api-client';
 
@@ -45,5 +47,18 @@ export class AuthApi extends ApiClient {
 
   resetPassword(dto: ResetPasswordDto): Promise<{ reset: boolean }> {
     return this.post('/auth/reset-password', dto, { skipRefresh: true });
+  }
+
+  /** Starts 2FA setup: a new secret to scan; nothing changes until `enableTwoFactor`. */
+  setupTwoFactor(): Promise<TwoFactorSetup> {
+    return this.post('/auth/2fa/setup');
+  }
+
+  enableTwoFactor(code: string): Promise<AuthUser> {
+    return this.post('/auth/2fa/enable', { code });
+  }
+
+  disableTwoFactor(dto: DisableTwoFactorDto): Promise<AuthUser> {
+    return this.post('/auth/2fa/disable', dto);
   }
 }
