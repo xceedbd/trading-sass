@@ -7,6 +7,7 @@ import { HealthModule } from './health/index.js';
 import { NotificationsModule } from './notifications/index.js';
 import { PlansModule } from './plans/index.js';
 import { SettingsModule } from './settings/index.js';
+import { SignalsModule } from './signals/index.js';
 import { SymbolsModule } from './symbols/index.js';
 import { UserSymbolsModule } from './user-symbols/index.js';
 
@@ -20,6 +21,7 @@ export const createModules = (): BaseModule[] => [
   new BillingModule(),
   new SymbolsModule(),
   new UserSymbolsModule(),
+  new SignalsModule(),
   new NotificationsModule(),
   new BacktestsModule(),
 ];

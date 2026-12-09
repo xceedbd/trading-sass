@@ -230,6 +230,22 @@ or AI vendor = **one new class**, no changes to services.
   Every API instance subscribes, so it scales without a Socket.IO adapter.
   Event names live in `LIVE_EVENTS` (`@app/shared`).
 
+### Signal pages (API `signals` module, web `/signals`, F-033)
+
+- `SignalsService.scope(caller)`: admins see all signals; customers see the
+  symbol/style pairs `EntitlementService.forUser` marks entitled now. A
+  signal outside the scope answers 404. Stats: win rate = TP_HIT /
+  (TP_HIT + SL_HIT); total/average R from `resultR`.
+- `/signals/:id/candles`: the signal's entry timeframe (snapshot
+  `scenario.entryTimeframe`, else the finest listed entry TF), 150 bars
+  before it and 30 after it closed.
+- Web: `api.signals` + `live` (`LiveClient`, one Socket.IO connection per
+  tab, token from `session`, one refresh on refusal). New signals go on top
+  of the cached first page. The chart (`lightweight-charts` 5) draws
+  `chartLevels(signal)` as price lines; prices become numbers only there.
+- E2E fakes the live socket with `page.routeWebSocket` (engine.io v4
+  frames) in `e2e/fake-signals.ts`.
+
 ### AI explanations (`packages/llm`, worker `explanation` queue, F-029)
 
 - The rule engine decides; the LLM only explains. When `AnalysisService`

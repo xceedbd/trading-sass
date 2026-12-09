@@ -17,6 +17,29 @@ Template:
 
 ---
 
+## 2026-12-09 · F-033 · Customer signals dashboard + signal page
+- Status: DONE
+- What changed: shared `SignalDetailDto`, `SignalCandleDto`,
+  `SignalStatsDto`, `SignalOverlaysDto`; API module `signals` (repository,
+  `SignalMapper`, service with plan scope, routes, docs); web
+  `SignalsApi`, `LiveClient` (`live` in `@/lib/api`), `lib/signals`
+  (labels, `mergeLiveSignal`, `chartLevels`), pages `/signals` and
+  `/signals/[id]` (`SignalChart` on lightweight-charts 5), header link,
+  login now lands on `/signals`; deps `lightweight-charts`,
+  `socket.io-client`.
+- Tests: API 3 (sign-in needed; customer sees only entitled pair+style,
+  404 for others, admin sees all; candles of the entry TF around the
+  signal; stats). Web unit 5 (merge, chart levels, LiveClient, stats and
+  detail rendering). E2E 2 (signal pushed over the faked socket appears
+  on top with "New"; detail page draws the chart canvas, levels,
+  confluences, explanation).
+- Decisions: visibility follows the current plan (not the plan at signal
+  time), so upgrading shows the pair's history. BREAKEVEN is counted
+  apart and left out of the win rate. Overlays drawn as price lines (POI
+  top/bottom, target liquidity/structure); Lightweight Charts has no boxes.
+- Follow-ups: manual trade button on the signal page comes with F-036.
+- PR / commit: see PR "F-033: Customer signals dashboard + signal page"
+
 ## 2026-12-09 · F-032 · Signal dispatcher (live + alerts to entitled users)
 - Status: DONE
 - What changed: core `DISPATCH_SIGNAL_JOB` / `dispatchJobId`,

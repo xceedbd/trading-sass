@@ -13,7 +13,7 @@ import { safeNextPath } from '@/lib/format';
 
 export function LoginForm() {
   const router = useRouter();
-  const next = safeNextPath(useSearchParams().get('next'), '/billing');
+  const next = safeNextPath(useSearchParams().get('next'), '/signals');
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
