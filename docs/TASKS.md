@@ -17,6 +17,28 @@ Template:
 
 ---
 
+## 2026-12-09 · F-006 · API skeleton (`apps/api`)
+- Status: DONE
+- What changed: `@app/api` Express 5 app. `AppFactory` (request id,
+  pino-http, helmet, CORS allow-list, JSON 1 MB limit, rate limit on
+  `/api/v1` with Redis store, modules via `ModuleRegistry`, 404 + error
+  envelope), `ApiContainer` (config, logger, clock, event bus, Prisma, Redis,
+  health checks, `ApiDocs`), zod env (`apiEnvSchema`), `server.ts` (graceful
+  SIGTERM/SIGINT shutdown). First module `health`: `GET /api/v1/health`
+  (readiness: DB + Redis with 2 s timeout, 503 when degraded) and
+  `/health/live`. `GET /api/v1/openapi.json` (OpenAPI 3.1 generated from
+  zod via `@asteasolutions/zod-to-openapi`).
+- Tests: 12 unit/HTTP tests (404 envelope, security headers, request id,
+  CORS allow/deny, malformed JSON, 429 envelope, OpenAPI doc, config,
+  health up/degraded/liveness) + 1 integration test with real MySQL + Redis
+  (`TEST_DATABASE_URL`, `TEST_REDIS_URL`). Also ran the built server: health
+  reported database and redis `up`, OpenAPI 200, clean shutdown.
+- Decisions: apps compile with `declaration: false` (no portable-type noise
+  from Express handler types). `@app/shared` + `@app/database` imported by
+  the API without build errors (completes F-005's api check).
+- Follow-ups / open questions: none. Next: F-007 worker skeleton.
+- PR / commit: F-006 PR
+
 ## 2026-12-09 · F-005 · Shared package (`packages/shared`)
 - Status: DONE
 - What changed: `@app/shared` (browser-safe, only depends on zod):
