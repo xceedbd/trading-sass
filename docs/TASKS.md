@@ -17,6 +17,33 @@ Template:
 
 ---
 
+## 2026-12-09 · F-016 · Web: auth, pricing, checkout and billing pages
+- Status: DONE
+- What changed: new package `@app/ui` (Button, TextField, CheckboxField,
+  SelectField, Card, Alert, Badge, Spinner). Web: `AuthApi`, `PlansApi`,
+  `BillingApi`, `ConsentsApi`; `SessionManager` + `useSession` +
+  `RequireAuth`; `ApiClient` retries once after a shared token refresh on 401.
+  Pages: login (with 2FA code step), register (3 consents), verify email,
+  forgot/reset password, pricing, checkout (eligibility check, USDT network
+  choice), invoice (pay link, polls until paid), billing (subscription +
+  invoices). Header with sign-in state and an email-confirmation banner.
+  Shared: `InvoiceDto`, `SubscriptionDto`, `PAY_CURRENCIES` (+ labels). API:
+  `GET /billing/invoices/:id` (own invoices only).
+- Tests: 5 ui tests; 20 web unit tests (session sign-in/out, single-flight
+  refresh + retry, failed refresh signs out, money formatting, safe redirects,
+  invoice/subscription views); 4 Playwright E2E (signup → checkout → invoice
+  page, form errors, signed-out redirect, payments-off message); API test for
+  the new endpoint. Also smoke-tested the real API + web build together
+  (register, reload keeps the session via the cookie, checkout message).
+- Decisions: access token kept in memory only (no localStorage) to limit XSS
+  damage. E2E fakes the API with `page.route` so CI needs no DB or payment
+  keys; a full-stack E2E with the NOWPayments sandbox waits for the owner's
+  keys. The smoke test found the 503 "payments not available" message was
+  hidden as "Internal server error"; `PaymentsUnavailableError` now exposes it.
+- Follow-ups / open questions: legal document pages (ToS, Risk, Privacy
+  text from the owner), profile and 2FA settings pages, country picker list.
+- PR / commit: F-016 PR
+
 ## 2026-12-09 · F-015 · Billing and subscriptions
 - Status: DONE
 - What changed: new package `@app/billing` (shared by API and worker):

@@ -4,6 +4,8 @@ export class PaymentsUnavailableError extends AppError {
   constructor() {
     super('Payments are not available yet. Please try again later.', 503, {
       code: 'PAYMENTS_UNAVAILABLE',
+      // A 503 is hidden by default; this message is safe and tells the customer what to do.
+      expose: true,
     });
   }
 }

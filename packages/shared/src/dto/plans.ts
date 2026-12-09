@@ -1,3 +1,4 @@
+import { PAY_CURRENCIES } from './billing.js';
 import { z } from 'zod';
 import { TRADING_STYLES } from '../enums/index.js';
 import { decimalString } from './common.js';
@@ -60,6 +61,6 @@ export interface PlanDto {
 
 export const checkoutSchema = z.object({
   planCode: z.string().trim().toUpperCase().min(2).max(32),
-  payCurrency: z.enum(['usdttrc20', 'usdterc20', 'usdtbsc']).default('usdttrc20'),
+  payCurrency: z.enum(PAY_CURRENCIES).default('usdttrc20'),
 });
 export type CheckoutDto = z.output<typeof checkoutSchema>;

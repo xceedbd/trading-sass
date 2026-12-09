@@ -1,10 +1,35 @@
+import { SessionManager } from '../auth/session-manager';
 import { publicConfig } from '../config';
+import type { ApiClientOptions } from './api-client';
+import { AuthApi } from './auth-api';
+import { BillingApi } from './billing-api';
+import { ConsentsApi } from './consents-api';
 import { HealthApi } from './health-api';
+import { PlansApi } from './plans-api';
 
 export * from './api-client';
+export * from './auth-api';
+export * from './billing-api';
+export * from './consents-api';
 export * from './health-api';
+export * from './plans-api';
 
-/** App-wide client instances (auth token wiring arrives in F-010). */
+/** The browser session (access token in memory, refresh token in an httpOnly cookie). */
+export const session = new SessionManager();
+
+const options: ApiClientOptions = {
+  baseUrl: publicConfig.apiUrl,
+  getAccessToken: () => session.accessToken,
+  refreshSession: () => session.refresh(),
+};
+
+/** App-wide client instances. */
 export const api = {
   health: new HealthApi({ baseUrl: publicConfig.apiUrl }),
+  auth: new AuthApi(options),
+  plans: new PlansApi(options),
+  billing: new BillingApi(options),
+  consents: new ConsentsApi(options),
 } as const;
+
+session.attach(api.auth);

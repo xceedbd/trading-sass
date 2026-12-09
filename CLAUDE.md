@@ -93,6 +93,9 @@ docs/                   spec, architecture, rules, tracker, task log
     state via TanStack Query; reusable UI in `packages/ui`; Tailwind only
     (theme tokens in `src/app/globals.css`, no other CSS frameworks).
     `next-env.d.ts` is generated (`next typegen` runs in `typecheck`).
+    Session: `session` from `@/lib/api` (token in memory only), `useSession()`,
+    `<RequireAuth>` for signed-in pages. Forms: react-hook-form + the shared
+    zod schemas from `@app/shared`. Show API errors with `errorMessage()`.
 15. Workers: one `BaseWorker` subclass per queue (names in core
     `QUEUE_NAMES`), registered in `apps/worker/src/jobs/index.ts`. Producers
     use `QueueProducer` with a deterministic `jobId` for anything that must
@@ -120,6 +123,7 @@ pnpm --filter @app/web dev    # Next.js on :3000 (NEXT_PUBLIC_API_URL)
 pnpm lint && pnpm typecheck && pnpm test
 pnpm format            # prettier --write (format:check in CI)
 pnpm --filter @app/analysis-engine test
+pnpm --filter @app/web build && pnpm --filter @app/web e2e   # Playwright, API faked
 ```
 (Node ≥ 22.12, pnpm 10 via corepack. TypeScript pinned to ~6.0 until
 typescript-eslint supports TS 7. Created in F-001/F-004; keep this list in sync with `package.json`.)

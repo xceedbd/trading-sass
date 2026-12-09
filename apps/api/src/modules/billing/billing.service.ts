@@ -8,6 +8,7 @@ import {
 } from '@app/billing';
 import {
   BaseService,
+  NotFoundError,
   inject,
   injectable,
   TOKENS,
@@ -17,13 +18,13 @@ import {
   type Logger,
 } from '@app/core';
 import type { PrismaClient } from '@app/database';
-import type { CheckoutDto } from '@app/shared';
+import type { CheckoutDto, InvoiceDto, MarkPaidResult, SubscriptionDto } from '@app/shared';
 import { API_TOKENS } from '../../bootstrap/tokens.js';
 import type { ApiConfig } from '../../config/api-env.js';
 import { EligibilityService } from '../consents/index.js';
 import { PlansService } from '../plans/index.js';
 import { PaymentsUnavailableError, PlanChangeNotSupportedError } from './billing.errors.js';
-import { BillingMapper, type InvoiceDto } from './billing.mapper.js';
+import { BillingMapper } from './billing.mapper.js';
 
 /** Resolves the optional payment gateway (absent until the NOWPayments keys are set). */
 export const optionalGateway = (container: DependencyContainer): IPaymentGateway | null =>
@@ -100,7 +101,14 @@ export class BillingService extends BaseService {
     return (await this.invoices.listForUser(userId)).map((i) => BillingMapper.invoice(i));
   }
 
-  async subscriptionOf(userId: string) {
+  /** One of the caller's invoices; someone else's invoice is reported as missing. */
+  async invoiceOf(userId: string, invoiceId: string): Promise<InvoiceDto> {
+    const invoice = await this.invoices.findById(invoiceId);
+    if (invoice?.userId !== userId) throw new NotFoundError('Invoice', invoiceId);
+    return BillingMapper.invoice(invoice);
+  }
+
+  async subscriptionOf(userId: string): Promise<SubscriptionDto | null> {
     return BillingMapper.subscription(await this.subscriptions.currentForUser(userId));
   }
 
@@ -120,7 +128,7 @@ export class BillingService extends BaseService {
   }
 
   /** FR-10. */
-  async markPaid(invoiceId: string, actorId: string) {
+  async markPaid(invoiceId: string, actorId: string): Promise<MarkPaidResult> {
     await this.invoices.findByIdOrThrow(invoiceId);
     const sub = await this.processor.markPaidManually(invoiceId, this.clock.now(), actorId);
     return {

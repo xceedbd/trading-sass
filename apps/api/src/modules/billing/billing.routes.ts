@@ -14,6 +14,12 @@ export const buildBillingRoutes = (controller: BillingController, guard: AuthGua
     controller.checkout,
   );
   router.get('/invoices', guard.authenticate, controller.invoices);
+  router.get(
+    '/invoices/:id',
+    guard.authenticate,
+    ValidationPipe.middleware({ params: invoiceIdParams }),
+    controller.invoice,
+  );
   router.get('/subscription', guard.authenticate, controller.subscription);
   // Mounted under /billing, so strip that prefix from the shared path constant.
   router.post(NOWPAYMENTS_WEBHOOK_PATH.replace(/^\/billing/, ''), controller.nowPaymentsWebhook);

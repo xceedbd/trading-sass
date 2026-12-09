@@ -23,6 +23,11 @@ export class BillingController extends BaseController {
     this.ok(res, await this.billing.invoicesOf(AuthGuard.context(res).userId));
   });
 
+  readonly invoice = this.handle(async (_req: Request, res: Response) => {
+    const { id } = ValidationPipe.get(res, 'params', invoiceIdParams);
+    this.ok(res, await this.billing.invoiceOf(AuthGuard.context(res).userId, id));
+  });
+
   readonly subscription = this.handle(async (_req: Request, res: Response) => {
     this.ok(res, await this.billing.subscriptionOf(AuthGuard.context(res).userId));
   });

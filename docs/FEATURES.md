@@ -38,7 +38,7 @@ Rules:
 | F-013 | Plans module + admin CRUD (price, maxSymbols, maxBrokerAccounts editable) | F-010 | DONE | Admin-only routes guarded; tests | `/plans` public list + admin create/patch/deactivate; prices as decimal strings; plans never deleted |
 | F-014 | `IPaymentGateway` + `NowPaymentsGateway` (create invoice, verify IPN HMAC) | F-013 | DONE | Unit tests with recorded payloads; signature check enforced | `@app/payment-gateway`; IPN fixture is doc-shaped (no sandbox key yet): replace with a real sandbox capture when the owner provides a key |
 | F-015 | Billing/subscriptions: invoice → IPN → activate; idempotent webhooks; renewal & grace & expiry jobs | F-014, F-007 | DONE | State machine tests for paid/partial/expired/late | `@app/billing` package + API `billing` module + `BillingWorker`. Grace/renewal days in `BILLING` setting (3/2). Plan change while paying = 409 for now. Live payments wait for owner's NOWPayments keys |
-| F-016 | Web: auth pages, pricing page, checkout flow, billing page | F-008, F-015 | TODO | E2E: signup → invoice page | |
+| F-016 | Web: auth pages, pricing page, checkout flow, billing page | F-008, F-015 | DONE | E2E: signup → invoice page | New `@app/ui` package; `SessionManager` (token in memory, cookie refresh, 401 retry); Playwright E2E with a faked API (runs in CI). API: `GET /billing/invoices/:id`. Legal document pages and profile/2FA settings pages come later |
 
 ## Phase 2 – Market data & analysis engine
 

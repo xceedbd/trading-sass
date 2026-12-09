@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Shared components live in packages/ui; let Tailwind see their classes. */
+@source '../../../../packages/ui/src';
 
 /* Design tokens (Tailwind v4 theme variables). Dark trading UI by default. */
 @theme {
