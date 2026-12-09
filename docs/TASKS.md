@@ -17,6 +17,28 @@ Template:
 
 ---
 
+## 2026-12-09 · F-039 · Web: broker accounts, risk settings, trades
+- Status: DONE
+- What changed: web `BrokerAccountsApi` (connect, refresh, auto trading,
+  remove), new `RiskApi`; pages `/accounts` (`AccountCard`,
+  `AutoTradingPanel`, `ConnectForm`), `/risk` (today card + `RiskForm`),
+  `/trades` (`TradesView`), `lib/trades/trade-status.ts`; header links;
+  shared `TradeDto` + API mapper/docs add `commission`, `swap`,
+  `closePrice`, `breakevenAt`; E2E `FakeAccounts`.
+- Tests: web unit 2 (status labels, exact net result); E2E 5 (connect with
+  the broker-detection retry, auto trading needs terms + valid 2FA then turns
+  off, remove asks twice, risk validation + save body, trades split with
+  exact results). Full suite, lint, typecheck, build green.
+- Decisions: the connect form keeps the details (password in memory only)
+  when the API answers "still detecting" so the customer can resend them;
+  remove uses an in-page second click, not a browser dialog; the net result
+  is added in integer cents (no floats); view-only accounts show why auto
+  trading isn't offered. There is no 2FA setup page yet, so a customer
+  without 2FA sees the API's "set up two-factor first" message.
+- Follow-ups: a security settings page for 2FA setup (auth API exists since
+  F-011); live trade updates over the socket instead of 15 s refetch.
+- PR / commit: see PR "F-039: Web trading pages"
+
 ## 2026-12-09 · F-038 · TradeManager (50% at 1:2, SL to entry, close sync)
 - Status: DONE (live demo-account run pending owner METAAPI_TOKEN; web pages in F-039)
 - What changed: `IBrokerGateway` `getPositions`, `getOrders`,

@@ -404,7 +404,12 @@ class composed from detectors + a versioned `EngineConfig`. Rules are in
 - **Routes so far:** `/login`, `/register`, `/verify-email`,
   `/forgot-password`, `/reset-password`, `/pricing`, `/checkout/[code]`,
   `/billing`, `/billing/invoices/[id]` (polls every 10 s until paid),
-  `/admin/symbols` (`<RequireAuth role="ADMIN">`).
+  `/admin/symbols` (`<RequireAuth role="ADMIN">`), `/symbols`, `/signals`,
+  `/signals/[id]` (trade ticket), `/settings/alerts`, and (F-039)
+  `/accounts` (connect, refresh, remove with a second click, auto-trading
+  switch with 2FA code + risk terms), `/risk` (today's daily-loss state +
+  settings form on the shared `riskSettingsSchema`), `/trades` (open/pending
+  and history, net result added in integer cents, refetch every 15 s).
 - Form `setValueAs` helpers live in `@/lib/forms` (`optionalNumber`,
   `optionalText`); they also receive default values, which may be numbers.
 - **Shared UI:** `packages/ui` (`@app/ui`): `Button`, `TextField`,

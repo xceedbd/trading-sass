@@ -34,6 +34,15 @@ export function SiteHeader() {
               <Link href="/symbols" className="text-text-muted hover:text-text">
                 My pairs
               </Link>
+              <Link href="/trades" className="text-text-muted hover:text-text">
+                Trades
+              </Link>
+              <Link href="/accounts" className="text-text-muted hover:text-text">
+                Accounts
+              </Link>
+              <Link href="/risk" className="text-text-muted hover:text-text">
+                Risk
+              </Link>
               <Link href="/settings/alerts" className="text-text-muted hover:text-text">
                 Alerts
               </Link>

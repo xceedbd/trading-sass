@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { FakeNotifications } from './fake-notifications';
 import { FakeSignals } from './fake-signals';
+import { FakeAccounts } from './fake-accounts';
 import { FakeTrades } from './fake-trades';
 
 /** Must match NEXT_PUBLIC_API_URL baked into the build (default below). */
@@ -59,6 +60,7 @@ export class FakeApi {
   readonly notifications: FakeNotifications;
   readonly signals = new FakeSignals();
   readonly trades = new FakeTrades();
+  readonly accounts = new FakeAccounts(() => this.trades.accounts);
   private readonly symbols: FakeSymbol[] = [
     {
       id: 'sym_xau',
@@ -164,6 +166,8 @@ export class FakeApi {
     if (signals !== null) return signals;
     const notifications = this.notifications.respond(method, path, body);
     if (notifications !== null) return notifications;
+    const accounts = this.accounts.respond(method, path, body);
+    if (accounts !== null) return accounts;
     const trades = this.trades.respond(method, path, body);
     if (trades !== null) return trades;
     if (path === '/consents/eligibility') {

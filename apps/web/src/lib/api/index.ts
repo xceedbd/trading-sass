@@ -10,6 +10,7 @@ import { HealthApi } from './health-api';
 import { MySymbolsApi } from './my-symbols-api';
 import { NotificationsApi } from './notifications-api';
 import { PlansApi } from './plans-api';
+import { RiskApi } from './risk-api';
 import { SignalsApi } from './signals-api';
 import { SymbolsApi } from './symbols-api';
 import { TradesApi } from './trades-api';
@@ -23,6 +24,7 @@ export * from './health-api';
 export * from './my-symbols-api';
 export * from './notifications-api';
 export * from './plans-api';
+export * from './risk-api';
 export * from './signals-api';
 export * from './symbols-api';
 export * from './trades-api';
@@ -49,6 +51,7 @@ export const api = {
   signals: new SignalsApi(options),
   brokerAccounts: new BrokerAccountsApi(options),
   trades: new TradesApi(options),
+  risk: new RiskApi(options),
 } as const;
 
 session.attach(api.auth);
