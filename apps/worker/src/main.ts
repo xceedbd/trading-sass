@@ -6,6 +6,8 @@ import { loadWorkerConfig } from './config/worker-env.js';
 import { BillingWiring } from './jobs/billing/billing-wiring.js';
 import { BILLING_SWEEP_JOB } from './jobs/billing/billing.worker.js';
 import { createWorkers } from './jobs/index.js';
+import { MarketDataWiring, QueueBackfillScheduler } from './jobs/market-data/market-data-wiring.js';
+import { MARKET_POLL_JOB } from './jobs/market-data/market-data.worker.js';
 import { HEARTBEAT_JOB } from './jobs/system/heartbeat.worker.js';
 
 /** Worker process entry: start enabled workers, schedule the heartbeat, stop gracefully. */
@@ -23,12 +25,27 @@ async function main(): Promise<void> {
       ? undefined
       : BillingWiring.sweeper(config, logger, prisma, BillingWiring.gateway(config, logger));
 
+  const marketDataQueue = new QueueProducer(QUEUE_NAMES.MARKET_DATA, connection);
+  const marketData =
+    prisma !== null && MarketDataWiring.isConfigured(config)
+      ? {
+          feed: MarketDataWiring.feed(config, logger, prisma, connection),
+          scheduler: new QueueBackfillScheduler(marketDataQueue),
+        }
+      : undefined;
+  if (marketData === undefined) {
+    logger.warn(
+      'DATABASE_URL, METAAPI_TOKEN or METAAPI_FEED_ACCOUNT_ID not set: market-data queue disabled',
+    );
+  }
+
   const registry = new WorkerRegistry(
     createWorkers({
       logger,
       clock: new SystemClock(),
       redis: connection,
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
+      ...(marketData === undefined ? {} : { marketData }),
     }),
     logger,
   );
@@ -52,12 +69,20 @@ async function main(): Promise<void> {
     );
   }
 
+  if (started.includes(QUEUE_NAMES.MARKET_DATA)) {
+    await marketDataQueue.schedule(
+      'market-data-poll',
+      { every: config.get('MARKET_POLL_INTERVAL_MS') },
+      { name: MARKET_POLL_JOB, data: {} },
+    );
+  }
+
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
     setTimeout(() => process.exit(1), 30_000).unref();
     void registry
       .stopAll()
-      .then(() => Promise.all([system.close(), billing.close()]))
+      .then(() => Promise.all([system.close(), billing.close(), marketDataQueue.close()]))
       .then(() => prisma?.$disconnect())
       .then(() => connection.quit())
       .then(() => process.exit(0));
