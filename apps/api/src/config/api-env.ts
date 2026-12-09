@@ -64,6 +64,12 @@ export const apiEnvSchema = baseEnvSchema.extend({
     .regex(/^[A-Za-z0-9_-]{16,256}$/, '16-256 chars: letters, digits, _ and -')
     .optional(),
   VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  /** Broker server time minus UTC in minutes (whole hours); the daily loss limit resets at its midnight. */
+  FEED_SERVER_OFFSET_MINUTES: z.coerce
+    .number()
+    .int()
+    .refine((v) => v % 60 === 0 && Math.abs(v) <= 840, 'Whole hours between -840 and 840')
+    .default(0),
   /** Stricter limit for login/register/password endpoints, per IP. */
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),

@@ -192,6 +192,24 @@ or AI vendor = **one new class**, no changes to services.
   `/me/symbols` saves the whole list; the worker's dispatch (F-032) asks
   `entitledUsers(symbolId, style)`.
 
+### Risk (`packages/trading`, F-035)
+
+- `PositionSizer.size()` turns balance x risk % and the stop distance
+  (contract size, quote-to-account rate) into a lot, rounded **down** to
+  `lotStep`, capped at `maxLot`; below `minLot` it refuses
+  (`BELOW_MIN_LOT`) rather than over-risking. decimal.js only.
+- `DailyLossGuard` keeps one `daily_risk_states` row per user per broker
+  day (`FEED_SERVER_OFFSET_MINUTES`): the first check stores the starting
+  balance, closed trades add realized P&L, reaching `dailyLossLimitPct`
+  halts auto trading until the next broker day (`newlyHalted` once, for the
+  RISK_HALT alert).
+- `KillSwitch` (`app_settings.AUTO_TRADING_KILL_SWITCH`; bare boolean or
+  `{halted, reason, at, by}`) fails closed on a malformed value.
+- `RiskGate.check()` combines kill switch, auto-traded styles, daily halt,
+  max open trades and max spread; F-037's ExecutionWorker calls it before
+  every auto order. API `/risk` (customer settings + today's state) and
+  `/risk/kill-switch` (admin).
+
 ### Alerts (`packages/notifications`, worker `notifications` queue, F-031)
 
 - `Notifier.notify({ userId, type, title, body, url?, signalId? })` stores an

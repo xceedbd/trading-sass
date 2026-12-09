@@ -17,6 +17,28 @@ Template:
 
 ---
 
+## 2026-12-09 · F-035 · Risk settings, position sizing, daily loss limit, kill switch
+- Status: DONE (API + domain; web risk page in F-039)
+- What changed: new pkg `@app/trading` (`PositionSizer`, `TradingDay`,
+  `TradingRepository`, `DailyLossGuard`, `KillSwitch`, `RiskSettingsService`,
+  `RiskGate`); shared `killSwitchUpdateSchema` + risk DTOs; API env
+  `FEED_SERVER_OFFSET_MINUTES`; API module `risk` (`GET /risk`,
+  `PUT /risk/settings`, admin `GET/PUT /risk/kill-switch`).
+- Tests: trading 10 (lot rounding down to step, min/max lot, JPY/gold
+  contract math, invalid input incl. zero stop distance; daily halt once at
+  the limit, resets next broker day; kill switch incl. seeded boolean and
+  fail-closed; risk gate reasons). API 4 (defaults, save + dedupe styles,
+  range 400, kill switch admin-only and visible to customers).
+- Decisions: below the broker's min lot the trade is refused instead of
+  rounding up (never risk more than the customer chose). Daily loss counts
+  realized P&L of closed trades against the first balance seen that broker
+  day. A malformed kill switch value means halted. Trade management stays
+  the owner's rule (not editable).
+- Follow-ups: F-037 calls `RiskGate` + `PositionSizer` before each auto
+  order and `recordClosedTrade` on close (RISK_HALT alert on `newlyHalted`);
+  open-position count comes from trades/gateway there.
+- PR / commit: see PR "F-035: Risk settings, position sizing, daily loss limit, kill switch"
+
 ## 2026-12-09 · F-034 · Broker accounts: connect, sync, remove
 - Status: DONE (API; web pages in F-039)
 - What changed: shared `BrokerAccountDto`; API env `METAAPI_TOKEN`,

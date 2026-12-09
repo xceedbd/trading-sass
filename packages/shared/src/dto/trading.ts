@@ -96,3 +96,35 @@ export const manualTradeSchema = z
     }
   });
 export type ManualTradeDto = z.output<typeof manualTradeSchema>;
+
+/** Admin: stop or resume all auto trading (FR-28). */
+export const killSwitchUpdateSchema = z.object({
+  halted: z.boolean(),
+  reason: z.string().trim().min(1).max(200).optional(),
+});
+export type KillSwitchUpdateDto = z.output<typeof killSwitchUpdateSchema>;
+
+export interface KillSwitchDto {
+  halted: boolean;
+  reason: string | null;
+  at: string | null;
+  by: string | null;
+}
+
+/** Today's daily-loss state (null until the first auto-trading check of the broker day). */
+export interface DailyRiskDto {
+  tradingDay: string;
+  startingBalance: string;
+  realizedPnl: string;
+  lossLimit: string;
+  halted: boolean;
+  haltReason: string | null;
+  resumesAt: string;
+}
+
+export interface RiskOverviewDto {
+  settings: RiskSettingsDto;
+  today: DailyRiskDto | null;
+  /** True while the platform kill switch stops all auto trading. */
+  autoTradingPaused: boolean;
+}

@@ -21,6 +21,7 @@
     "@app/notifications": "workspace:*",
     "@app/payment-gateway": "workspace:*",
     "@app/shared": "workspace:*",
+    "@app/trading": "workspace:*",
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
