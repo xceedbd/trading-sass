@@ -17,6 +17,44 @@ Template:
 
 ---
 
+## 2026-12-09 · F-003 · Core base classes (`packages/core`)
+- Status: DONE
+- What changed: `@app/core` now provides
+  - errors: `AppError` + `ValidationError`, `UnauthorizedError`,
+    `PaymentRequiredError`, `ForbiddenError`, `NotFoundError`,
+    `ConflictError`, `RateLimitError`, `ExternalServiceError`, `ConfigError`
+  - `Config` (zod-validated env, frozen, fails fast without leaking values),
+    `baseEnvSchema`
+  - `LoggerFactory` (pino, ISO time, redaction of passwords/tokens/secrets/
+    auth headers up to 2 levels deep)
+  - DI: tsyringe re-exports, `TOKENS`, `createChildContainer`
+  - `IClock` + `SystemClock` / `FixedClock`; `IEventBus` + `InMemoryEventBus`
+  - HTTP: `BaseController` (envelope helpers, async error wrapping),
+    `ErrorHandler` middleware, `ValidationPipe` (parse + middleware),
+    `ApiResponse`/`Paginated` types
+  - `BaseService` (scoped logger, `withTransaction` via `ITransactionRunner`)
+  - `BaseRepository` (generic CRUD + pagination over a Prisma-like delegate,
+    soft delete)
+  - `BaseModule` + `ModuleRegistry` (register + mount routers)
+  - `BaseWorker` (BullMQ wrapper: zod job validation, logging, graceful stop,
+    `DEFAULT_JOB_OPTIONS`)
+  - `BaseGateway` (fetch with timeout, exponential retry, circuit breaker,
+    zod-validated responses) + `CircuitBreaker`
+- Tests: 45 Vitest tests (errors, config, logger redaction, DI/events/clock,
+  HTTP via supertest, repository/service, worker, gateway/circuit breaker).
+  `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check`
+  green; built ESM package imports fine.
+- Decisions: POST/PATCH are **not retried** by `BaseGateway` unless the
+  caller opts in, so orders and payments are never sent twice. Express 5's
+  read-only `req.query` ⇒ validated data lives in `res.locals.validated`.
+  ESLint: static-only classes allowed (class-based style); test files may use
+  untyped supertest bodies and async fakes without `await`.
+  `BaseRepository` is typed against a structural `CrudDelegate`; F-004 must
+  confirm real Prisma delegates fit it (adjust there if not).
+- Follow-ups / open questions: none for the owner. Next: F-004 database,
+  F-005 shared.
+- PR / commit: F-003 PR
+
 ## 2026-12-09 · F-002 · Docker Compose for MySQL + Redis
 - Status: DONE
 - What changed: `docker-compose.yml` (MySQL 8.4 + Redis 7.4 with healthchecks
