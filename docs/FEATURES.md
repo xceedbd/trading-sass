@@ -52,7 +52,8 @@ Rules:
 | F-022 | Engine: LiquidityDetector (EQH/EQL, trendline, sweep/purge) | F-020 | DONE | Fixture tests §4–5 | Swing/equal/trendline pools, sweep vs taken, liquidity map; curved liquidity & inducement split to F-022b |
 | F-022b | Engine: curved liquidity + inducement | F-022 | NEEDS_OWNER | Fixture tests §4–5 | Needs owner definitions (DETECTION_RULES §4–5 proposals; SPEC §7) |
 | F-023 | Engine: RangeDetector (significant range, premium/discount, deviation) + BollingerRangeDetector | F-020 | DONE | Fixture tests §6–7 | Fixed bounds at formation; touch tolerance 0.1 ATR proposed; BB regime judged on the bar before the spike |
-| F-024 | Engine: OrderFlowStateMachine (RIMC, fractal, internal) | F-021, F-023 | TODO | Fixture tests §8 | Countertrend: NEEDS_OWNER |
+| F-024 | Engine: OrderFlowStateMachine (RIMC, fractal, internal) | F-021, F-023 | DONE | Fixture tests §8 | RIMC cycles + FractalOrderFlow; internal = same machine on internal structure; countertrend split to F-024b |
+| F-024b | Engine: advanced / countertrend order flow | F-024 | NEEDS_OWNER | Fixture tests §8 | Needs owner definition (DETECTION_RULES §8 proposal) |
 | F-025 | Engine: WyckoffDetector (accumulation/distribution approximation) | F-023 | TODO | Fixture tests §10 | NEEDS_OWNER definitions |
 | F-026 | Engine: ConfluenceScorer, ScenarioBuilder, RiskRewardCalculator, SignalBuilder, StylePipelines (Scalp/Day/Swing) with versioned EngineConfig | F-021..F-024 | TODO | ≥3 confluences & RR≥3 enforced; golden tests | |
 | F-027 | Backtester package + admin backtest runs | F-026, F-019 | TODO | Same engine classes; metrics stored in BacktestRun | |

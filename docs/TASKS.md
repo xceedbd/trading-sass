@@ -17,6 +17,27 @@ Template:
 
 ---
 
+## 2026-12-09 · F-024 · Engine: order flow state machine
+- Status: DONE (countertrend order flow moved to F-024b, NEEDS_OWNER)
+- What changed: `packages/analysis-engine/src/orderflow`:
+  `OrderFlowStateMachine` (Range → Initiation → Mitigation → Continuation
+  cycles with failure, current phase) and `FractalOrderFlow.confirm` (LTF
+  continuation whose zone overlaps an HTF/MTF POI in the same direction).
+  Internal order flow = the same machine fed with internal structure and
+  its zones (no separate class).
+- Tests: 7 new engine tests (109 total): full RIMC cycle, phase at each
+  step, failure by close through the zone, BOS without pullback is not a
+  continuation, fractal confirm / reject, and a prefix no-repaint test.
+- Decisions: initiation = first structure break in the breakout direction,
+  at or after the range breakout and before the next range forms, that
+  created a zone (zone preference: range > internal range > multi pivot >
+  single pivot). Mitigation = first touch of that zone. A close through the
+  zone or an opposite structure break before continuation fails the cycle.
+- Follow-ups / open questions (owner, F-024b): is countertrend order flow
+  "LTF order flow against the HTF bias, allowed only at an HTF extreme zone,
+  targeting HTF EQ, with risk cut 50%"?
+- PR / commit: F-024 PR
+
 ## 2026-12-09 · F-023 · Engine: ranges, premium/discount, Bollinger range
 - Status: DONE
 - What changed: `packages/analysis-engine/src/ranges`: `RangeDetector`

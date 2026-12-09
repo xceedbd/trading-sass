@@ -31,3 +31,4 @@ export * from './ranges/types.js';
 export * from './ranges/range-detector.js';
 export * from './ranges/premium-discount.js';
 export * from './ranges/bollinger-range-detector.js';
+export * from './orderflow/order-flow-state-machine.js';

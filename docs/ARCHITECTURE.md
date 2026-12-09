@@ -224,6 +224,10 @@ class composed from detectors + `StyleConfig`. Rules are in
   `DealingRange.current` + `PremiumDiscount` (premium/discount of the
   current leg or range), `BollingerRangeDetector` (squeeze regime and
   re-entry signals, a confluence only).
+- Order flow: `OrderFlowStateMachine` turns ranges + structure + zones of
+  one timeframe into RIMC cycles (run it on internal structure for internal
+  order flow); `FractalOrderFlow.confirm` checks an LTF continuation inside
+  an HTF/MTF POI.
 - No repainting: a detector run on the first k bars returns exactly what the
   full run reports before bar k (prefix tests enforce this).
 
