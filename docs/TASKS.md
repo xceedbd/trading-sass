@@ -17,6 +17,28 @@ Template:
 
 ---
 
+## 2026-12-09 · F-014 · Payment gateway (NOWPayments)
+- Status: DONE
+- What changed: core `IPaymentGateway` (`createInvoice`, `parseNotification`),
+  `PaymentStatus`, `InvalidSignatureError`. New package
+  `@app/payment-gateway`: `NowPaymentsGateway` (extends `BaseGateway`,
+  `x-api-key`, sandbox/live base URL, POST `/invoice` never retried, zod
+  response check) and `IpnSignature` (HMAC-SHA512 over the JSON with keys
+  sorted recursively, `x-nowpayments-sig`, constant-time compare). Status
+  map: waiting→WAITING; confirming/confirmed/sending→CONFIRMING;
+  partially_paid→PARTIALLY_PAID; finished→PAID; failed/refunded/expired.
+  Idempotency key `NOWPAYMENTS:<payment_id>:<status>`. Amounts stay strings.
+- Tests: 18 unit tests (signature sorting, tamper/missing/wrong secret,
+  request body + headers + URLs, no retry on 500, bad response, every status,
+  unknown status refused even when signed).
+- Decisions: the IPN fixture follows the payload shape in NOWPayments' docs;
+  it is not a capture from a live account (no sandbox key yet). Gateway is a
+  package so the worker can use it for renewal invoices (F-015).
+- Follow-ups / open questions: owner to create a NOWPayments sandbox account
+  and provide `NOWPAYMENTS_API_KEY` + `NOWPAYMENTS_IPN_SECRET` (secrets go in
+  the environment, never in the repo); then record a real IPN as a fixture.
+- PR / commit: F-014 PR
+
 ## 2026-12-09 · F-013 · Plans module + admin editing
 - Status: DONE
 - What changed: `modules/plans/`: `GET /plans` (active, by `sortOrder`),

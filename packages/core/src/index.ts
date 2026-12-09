@@ -13,6 +13,7 @@ export * from './http/index.js';
 export * from './logger/index.js';
 export * from './mail/index.js';
 export * from './module/index.js';
+export * from './payments/index.js';
 export * from './repository/index.js';
 export * from './service/index.js';
 export * from './time/index.js';

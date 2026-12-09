@@ -36,7 +36,7 @@ Rules:
 | F-011 | 2FA (TOTP) enable/verify/disable | F-010 | DONE | Tests; secret encrypted at rest | RFC 6238 `Totp` (no new deps), seed AES-256-GCM via core `SecretBox`, codes single-use (`twoFactorLastStep`). Recovery codes not yet |
 | F-012 | Consents & country: ToS/Risk/Privacy versioned consent, country allow-list check | F-010 | DONE | Blocked country cannot subscribe; consents logged | `settings` + `consents` modules; `EligibilityService.assertCanSubscribe` for F-015. Blocked list = `BLOCKED_COUNTRIES` setting (US at launch; SPEC §7 Q2 open) |
 | F-013 | Plans module + admin CRUD (price, maxSymbols, maxBrokerAccounts editable) | F-010 | DONE | Admin-only routes guarded; tests | `/plans` public list + admin create/patch/deactivate; prices as decimal strings; plans never deleted |
-| F-014 | `IPaymentGateway` + `NowPaymentsGateway` (create invoice, verify IPN HMAC) | F-013 | TODO | Unit tests with recorded payloads; signature check enforced | Needs NOWPayments API key (sandbox) |
+| F-014 | `IPaymentGateway` + `NowPaymentsGateway` (create invoice, verify IPN HMAC) | F-013 | DONE | Unit tests with recorded payloads; signature check enforced | `@app/payment-gateway`; IPN fixture is doc-shaped (no sandbox key yet): replace with a real sandbox capture when the owner provides a key |
 | F-015 | Billing/subscriptions: invoice → IPN → activate; idempotent webhooks; renewal & grace & expiry jobs | F-014, F-007 | TODO | State machine tests for paid/partial/expired/late | |
 | F-016 | Web: auth pages, pricing page, checkout flow, billing page | F-008, F-015 | TODO | E2E: signup → invoice page | |
 
