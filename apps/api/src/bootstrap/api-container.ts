@@ -2,11 +2,13 @@ import 'reflect-metadata';
 import {
   createChildContainer,
   InMemoryEventBus,
+  LogMailer,
   LoggerFactory,
   SystemClock,
   TOKENS,
   type DependencyContainer,
   type IClock,
+  type IMailer,
   type Logger,
 } from '@app/core';
 import type { PrismaClient } from '@app/database';
@@ -23,6 +25,8 @@ export interface ApiContainerDeps {
   clock?: IClock;
   prisma?: PrismaClient;
   redis?: Redis;
+  /** Defaults to `LogMailer` until a real email provider is chosen. */
+  mailer?: IMailer;
   /** Overrides the default database/redis checks (tests). */
   healthChecks?: IHealthCheck[];
 }
@@ -39,6 +43,10 @@ export class ApiContainer {
     container.registerInstance(TOKENS.Logger, logger);
     container.registerInstance(TOKENS.Clock, deps.clock ?? new SystemClock());
     container.registerInstance(TOKENS.EventBus, new InMemoryEventBus(logger));
+    container.registerInstance(
+      TOKENS.Mailer,
+      deps.mailer ?? new LogMailer(logger, { logBodies: !config.isProduction }),
+    );
     container.registerInstance('APP_VERSION', config.get('APP_VERSION'));
     container.registerInstance(ApiDocs, new ApiDocs(config.get('APP_VERSION')));
     if (deps.prisma !== undefined) container.registerInstance(API_TOKENS.Prisma, deps.prisma);

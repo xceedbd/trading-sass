@@ -9,6 +9,7 @@ export const TOKENS = {
   PaymentGateway: Symbol.for('app.PaymentGateway'),
   LlmClient: Symbol.for('app.LlmClient'),
   NotificationChannels: Symbol.for('app.NotificationChannels'),
+  Mailer: Symbol.for('app.Mailer'),
 } as const;
 
 export type Token = (typeof TOKENS)[keyof typeof TOKENS];

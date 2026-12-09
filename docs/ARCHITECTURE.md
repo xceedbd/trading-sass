@@ -125,7 +125,7 @@ export class SignalService extends BaseService {
 
 | Module | Main classes | Notes |
 |---|---|---|
-| `auth` | `AuthService`, `JwtTokenService`, `PasswordHasher` (argon2), `TwoFactorService` (TOTP) | access token 15 min + rotating refresh token (httpOnly cookie) |
+| `auth` | `AuthService`, `AccountService`, `SessionService`, `AccessTokenService` (JWT HS256), `PasswordHasher` (argon2id), `SecureTokens` (HMAC-stored tokens), `AuthGuard`, `TwoFactorService` (TOTP, F-011) | access token 15 min (`Authorization: Bearer`) + rotating refresh token `<sessionId>.<secret>` in an httpOnly SameSite=Strict cookie on `/api/v1/auth`; reusing an old refresh token revokes the session; emails go through `IMailer` (`TOKENS.Mailer`) |
 | `users` | `UserService`, `UserRepository` | profile, country, ToS acceptance record |
 | `plans` | `PlanService` | tiers & prices editable in admin (`maxSymbols`, `maxBrokerAccounts`, `priceUsd`) |
 | `subscriptions` | `SubscriptionService`, `EntitlementService` | active? which symbols? trial? |

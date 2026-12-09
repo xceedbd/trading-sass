@@ -6,6 +6,7 @@ import {
   type DependencyContainer,
   type Logger,
 } from '@app/core';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -53,6 +54,7 @@ export class AppFactory {
       }),
     );
     app.use(express.json({ limit: '1mb' }));
+    app.use(cookieParser());
     app.use(
       API_PREFIX,
       RateLimiterFactory.create({

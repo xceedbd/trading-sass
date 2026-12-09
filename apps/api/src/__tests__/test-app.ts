@@ -1,6 +1,8 @@
 import 'reflect-metadata';
-import { FixedClock, LoggerFactory } from '@app/core';
+import { FixedClock, LoggerFactory, RecordingMailer, type IMailer } from '@app/core';
+import { DatabaseClient, type PrismaClient } from '@app/database';
 import type { Express } from 'express';
+import type { Redis } from 'ioredis';
 import { AppFactory } from '../app.js';
 import { ApiContainer } from '../bootstrap/api-container.js';
 import { loadApiConfig } from '../config/api-env.js';
@@ -13,6 +15,9 @@ export const TEST_ENV = {
   REDIS_URL: 'redis://localhost:6379',
   CORS_ORIGINS: 'http://localhost:3000, https://app.example.com',
   APP_VERSION: '1.2.3',
+  JWT_ACCESS_SECRET: 'test-access-secret-0123456789abcdef0123456789',
+  AUTH_TOKEN_SECRET: 'test-token-secret-0123456789abcdef0123456789',
+  AUTH_RATE_LIMIT_MAX: '1000',
 };
 
 export class FakeCheck implements IHealthCheck {
@@ -25,15 +30,30 @@ export class FakeCheck implements IHealthCheck {
   }
 }
 
-export function buildTestApp(
-  options: { env?: Record<string, string>; checks?: IHealthCheck[]; clock?: FixedClock } = {},
-): Express {
+export interface TestAppOptions {
+  env?: Record<string, string>;
+  checks?: IHealthCheck[];
+  clock?: FixedClock;
+  /** Real database client (integration tests). By default a client that never connects. */
+  prisma?: PrismaClient;
+  redis?: Redis;
+  mailer?: IMailer;
+}
+
+/** Placeholder client: connects lazily, so tests that never query never need MySQL. */
+let idlePrisma: PrismaClient | undefined;
+
+export function buildTestApp(options: TestAppOptions = {}): Express {
   const config = loadApiConfig({ ...TEST_ENV, ...options.env });
+  idlePrisma ??= DatabaseClient.create({ url: TEST_ENV.DATABASE_URL });
   const container = ApiContainer.create({
     config,
     logger: LoggerFactory.silent(),
     clock: options.clock ?? new FixedClock('2026-12-09T12:00:00Z'),
     healthChecks: options.checks ?? [new FakeCheck('database'), new FakeCheck('redis')],
+    prisma: options.prisma ?? idlePrisma,
+    ...(options.redis === undefined ? {} : { redis: options.redis }),
+    mailer: options.mailer ?? new RecordingMailer(),
   });
   return AppFactory.create(container, createModules());
 }
