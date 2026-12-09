@@ -6,6 +6,7 @@ import { BillingApi } from './billing-api';
 import { ConsentsApi } from './consents-api';
 import { HealthApi } from './health-api';
 import { MySymbolsApi } from './my-symbols-api';
+import { NotificationsApi } from './notifications-api';
 import { PlansApi } from './plans-api';
 import { SymbolsApi } from './symbols-api';
 
@@ -15,6 +16,7 @@ export * from './billing-api';
 export * from './consents-api';
 export * from './health-api';
 export * from './my-symbols-api';
+export * from './notifications-api';
 export * from './plans-api';
 export * from './symbols-api';
 
@@ -36,6 +38,7 @@ export const api = {
   consents: new ConsentsApi(options),
   symbols: new SymbolsApi(options),
   mySymbols: new MySymbolsApi(options),
+  notifications: new NotificationsApi(options),
 } as const;
 
 session.attach(api.auth);

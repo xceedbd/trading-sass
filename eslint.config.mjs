@@ -53,6 +53,10 @@ export default tseslint.config(
     settings: { next: { rootDir: 'apps/web/' } },
   },
   {
+    files: ['apps/web/public/**/*.js'],
+    languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  {
     files: ['**/*.mjs', '**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },

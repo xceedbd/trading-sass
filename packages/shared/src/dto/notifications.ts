@@ -11,6 +11,14 @@ const isTimeZone = (tz: string): boolean => {
   }
 };
 
+/** A daily window in the user's time zone; `from` > `to` spans midnight. */
+export const quietHoursWindowSchema = z.object({
+  from: hhmm,
+  to: hhmm,
+  timezone: z.string().min(1).max(64).refine(isTimeZone, { error: 'Unknown time zone' }),
+});
+export type QuietHoursWindowDto = z.output<typeof quietHoursWindowSchema>;
+
 /** Per-event switches, channels and quiet hours (FR-31). */
 export const notificationPreferencesSchema = z.object({
   telegramEnabled: z.boolean(),
@@ -21,13 +29,7 @@ export const notificationPreferencesSchema = z.object({
   onRiskHalt: z.boolean(),
   onBilling: z.boolean(),
   /** Telegram/push stay silent in this window (risk halts still go out). */
-  quietHours: z
-    .object({
-      from: hhmm,
-      to: hhmm,
-      timezone: z.string().max(64).refine(isTimeZone, { error: 'Unknown time zone' }),
-    })
-    .nullable(),
+  quietHours: quietHoursWindowSchema.nullable(),
 });
 export type NotificationPreferencesDto = z.output<typeof notificationPreferencesSchema>;
 

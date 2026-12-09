@@ -31,6 +31,9 @@ export function SiteHeader() {
               <Link href="/symbols" className="text-text-muted hover:text-text">
                 My pairs
               </Link>
+              <Link href="/settings/alerts" className="text-text-muted hover:text-text">
+                Alerts
+              </Link>
               <Link href="/billing" className="text-text-muted hover:text-text">
                 Billing
               </Link>
