@@ -46,6 +46,14 @@ export const workerEnvSchema = baseEnvSchema.extend({
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
   ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high']).optional(),
+  /** Alerts (F-031): each channel is off until its keys are set. */
+  TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(mailto:|https:\/\/)/, 'mailto: or https:// URL')
+    .default('mailto:admin@example.com'),
 });
 
 export type WorkerEnv = z.output<typeof workerEnvSchema>;

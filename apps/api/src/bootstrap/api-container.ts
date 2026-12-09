@@ -17,6 +17,7 @@ import {
   type Logger,
 } from '@app/core';
 import type { PrismaClient } from '@app/database';
+import { TelegramChannel } from '@app/notifications';
 import { NowPaymentsGateway } from '@app/payment-gateway';
 import type { Redis } from 'ioredis';
 import type { ApiConfig } from '../config/api-env.js';
@@ -37,6 +38,8 @@ export interface ApiContainerDeps {
   paymentGateway?: IPaymentGateway;
   /** Defaults to BullMQ on `redis`; without Redis every enqueue fails. */
   jobQueue?: IJobQueue;
+  /** Test seam for the Telegram Bot API (used when TELEGRAM_BOT_TOKEN is set). */
+  telegramFetch?: typeof fetch;
   /** Overrides the default database/redis checks (tests). */
   healthChecks?: IHealthCheck[];
 }
@@ -68,6 +71,17 @@ export class ApiContainer {
       TOKENS.JobQueue,
       deps.jobQueue ?? (deps.redis === undefined ? new NoJobQueue() : new BullJobQueue(deps.redis)),
     );
+
+    const botToken = config.get('TELEGRAM_BOT_TOKEN');
+    container.registerInstance(API_TOKENS.Telegram, {
+      channel:
+        botToken === undefined
+          ? null
+          : new TelegramChannel(logger, {
+              botToken,
+              ...(deps.telegramFetch === undefined ? {} : { fetchFn: deps.telegramFetch }),
+            }),
+    });
 
     const checks = deps.healthChecks ?? ApiContainer.defaultChecks(deps);
     for (const check of checks) container.registerInstance(API_TOKENS.HealthChecks, check);

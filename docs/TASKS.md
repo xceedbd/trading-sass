@@ -17,6 +17,31 @@ Template:
 
 ---
 
+## 2026-12-09 · F-031 · Notifications: Telegram + browser push
+- Status: DONE (API + worker; web settings page split to F-031b)
+- What changed: core `INotificationChannel` / `ChannelTarget`,
+  `SEND_NOTIFICATION_JOB` / `notificationJobId`, `BaseWorker.limiter`; new pkg
+  `@app/notifications` (`TelegramBotApi` + `TelegramChannel`, deep links,
+  `/start` parsing, `WebPushChannel` on `web-push` 4, `QuietHours`,
+  `NotificationPolicy`, `NotificationRepository`, `Notifier`,
+  `NotificationSender`); worker `jobs/notifications`; API module
+  `notifications`; shared notification DTOs; env TELEGRAM_* / VAPID_*.
+- Tests: notifications pkg 16 (channels with fake fetch / push sender,
+  quiet hours across midnight and time zones, policy, MySQL: queue per
+  channel, no resend, signal alert once, quiet hours, gone targets, retry vs
+  permanent errors); worker 3; API 5 (preferences, deep link + webhook
+  secret + one-time token, push subscribe/unsubscribe, 503 without keys).
+- Decisions: every alert is kept in-app; Telegram/push only per prefs.
+  Quiet hours mute everything except RISK_HALT (signals are too time
+  sensitive to delay). Quiet hours carry their own time zone. Push counts
+  as sent when one browser got it (no repeat on the others). The webhook
+  always answers 200 once the secret matches, so Telegram doesn't re-send.
+  `web-push` 4 has no types: a small local `web-push.d.ts`.
+- Follow-ups: owner to create the bot (token, username), pick a webhook
+  secret and generate VAPID keys; F-031b web settings + service worker;
+  F-032 uses `Notifier` for SIGNAL_NEW.
+- PR / commit: F-031 PR
+
 ## 2026-12-09 · F-030 · Pair selection with plan limits (EntitlementService)
 - Status: DONE
 - What changed: `@app/billing`: `EntitlementPolicy` (pure rules),

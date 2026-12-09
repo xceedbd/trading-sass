@@ -22,6 +22,7 @@
     "@app/database": "workspace:*",
     "@app/llm": "workspace:*",
     "@app/market-data": "workspace:*",
+    "@app/notifications": "workspace:*",
     "@app/payment-gateway": "workspace:*",
     "@app/shared": "workspace:*",
     "bullmq": "^6.7.13",

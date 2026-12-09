@@ -9,6 +9,7 @@ import {
 } from '@app/core';
 import { DatabaseClient } from '@app/database';
 import { ClaudeClient, SignalExplainer } from '@app/llm';
+import { NotificationWiring } from './jobs/notifications/notification-wiring.js';
 import { CandleRepository } from '@app/market-data';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config/worker-env.js';
@@ -111,6 +112,9 @@ async function main(): Promise<void> {
       ...(backtests === undefined ? {} : { backtests }),
       ...(analysis === undefined ? {} : { analysis }),
       ...(explanations === undefined ? {} : { explanations }),
+      ...(prisma === null
+        ? {}
+        : { notifications: NotificationWiring.sender(config, logger, clock, prisma) }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),

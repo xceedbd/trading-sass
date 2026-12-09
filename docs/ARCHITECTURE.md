@@ -64,6 +64,7 @@ trading-sass/
 │   ├── backtester/          # replays candles through analysis-engine
 │   ├── broker-gateway/      # IBrokerGateway + MetaApiGateway (+ future adapters)
 │   ├── llm/                 # ClaudeClient (ILlmClient) + SignalExplainer/PriceGuard
+│   ├── notifications/       # Telegram + Web Push channels, Notifier, quiet hours
 │   ├── shared/              # DTOs, zod schemas, enums, constants (web + api)
 │   └── ui/                  # shared React components (later reused by mobile web)
 ├── docs/                    # SPEC, ARCHITECTURE, RESEARCH, rules, TASKS log
@@ -190,6 +191,23 @@ or AI vendor = **one new class**, no changes to services.
   `plan.maxSymbols`) and chosen styles that the plan allows. API
   `/me/symbols` saves the whole list; the worker's dispatch (F-032) asks
   `entitledUsers(symbolId, style)`.
+
+### Alerts (`packages/notifications`, worker `notifications` queue, F-031)
+
+- `Notifier.notify({ userId, type, title, body, url?, signalId? })` stores an
+  IN_APP row, asks `NotificationPolicy` (per-event switches, channel
+  switches, quiet hours in the user's time zone; RISK_HALT ignores quiet
+  hours) which channels to use, stores one QUEUED row per channel and
+  enqueues `send` with id `notify:<id>`. A signal alert is recorded once per
+  user (`signalId` + type).
+- `NotificationSender` (worker, limiter 25 jobs/s) delivers a row through
+  `INotificationChannel`: `TelegramChannel` (Bot API on `BaseGateway`,
+  token only in the base URL) or `WebPushChannel` (`web-push`, VAPID).
+  Blocked bot ⇒ Telegram unlinked; 404/410 push ⇒ subscription deleted;
+  429/5xx ⇒ BullMQ retry; other 4xx ⇒ row FAILED. Finished rows never resend.
+- API `/notifications`: settings + preferences, one-time `t.me` deep link
+  (`AuthToken` TELEGRAM_LINK, 15 min) redeemed by the bot webhook
+  (`X-Telegram-Bot-Api-Secret-Token`), push subscriptions, in-app list.
 
 ### AI explanations (`packages/llm`, worker `explanation` queue, F-029)
 

@@ -39,6 +39,8 @@ export interface IManagedWorker {
 export abstract class BaseWorker<TData, TResult = void> implements IManagedWorker {
   abstract readonly queueName: string;
   protected readonly concurrency: number = 1;
+  /** Queue-wide rate limit (e.g. a provider's messages per second). */
+  protected readonly limiter: { max: number; duration: number } | undefined = undefined;
   /** When set, job data is validated before `process` runs. */
   protected readonly schema: z.ZodType<TData> | undefined = undefined;
 
@@ -76,6 +78,7 @@ export abstract class BaseWorker<TData, TResult = void> implements IManagedWorke
     this.worker = new Worker(this.queueName, (job) => this.handle(job), {
       connection,
       concurrency: this.concurrency,
+      ...(this.limiter === undefined ? {} : { limiter: this.limiter }),
     });
     this.worker.on('error', (err) => {
       this.logger.error({ err, queue: this.queueName }, 'worker error');
