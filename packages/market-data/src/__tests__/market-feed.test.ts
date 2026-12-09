@@ -37,6 +37,24 @@ class FakeFeed implements IBrokerGateway {
   placeOrder(): Promise<never> {
     return Promise.reject(new Error('feed never trades'));
   }
+  getPositions(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  getOrders(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  getDealsByPosition(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  modifyPosition(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  closePositionPartially(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  cancelOrder(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
 
   getCandles(
     _account: string,

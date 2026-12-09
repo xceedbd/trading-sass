@@ -118,6 +118,51 @@ export interface PlaceOrderResult {
   positionId: string | null;
 }
 
+/** An open MT position. Prices and volume as decimal strings. */
+export interface BrokerPosition {
+  id: string;
+  symbol: string;
+  direction: 'BUY' | 'SELL';
+  volume: string;
+  openPrice: string;
+  /** Price the position would close at now (bid for a buy, ask for a sell). */
+  currentPrice: string;
+  stopLoss: string | null;
+  takeProfit: string | null;
+  /** Our trade id when the position came from one of our orders. */
+  clientId: string | null;
+  openedAt: Date;
+}
+
+/** A pending (not yet filled) MT order. */
+export interface BrokerPendingOrder {
+  id: string;
+  symbol: string;
+  clientId: string | null;
+}
+
+export type BrokerDealEntry = 'IN' | 'OUT' | 'INOUT' | 'OUT_BY' | 'OTHER';
+export type BrokerDealReason = 'SL' | 'TP' | 'STOP_OUT' | 'OTHER';
+
+/** One executed deal of a position (an open, a partial close or the final close). */
+export interface BrokerDeal {
+  id: string;
+  entry: BrokerDealEntry;
+  price: string;
+  volume: string;
+  profit: string;
+  commission: string;
+  swap: string;
+  time: Date;
+  /** Why the deal happened; null when the provider does not say. */
+  reason: BrokerDealReason | null;
+}
+
+/** Result of a position/order action (MT retcode: 10009 done etc.). */
+export interface TradeActionResult {
+  retcode: number;
+}
+
 export interface CandleQuery {
   /** Load candles that opened at or before this time (newest first window). Latest when omitted. */
   before?: Date;
@@ -151,4 +196,25 @@ export interface IBrokerGateway {
    * trade); throws `BrokerTradeRejectedError` when the terminal refuses it.
    */
   placeOrder(providerAccountId: string, order: PlaceOrderRequest): Promise<PlaceOrderResult>;
+  /** Open positions of the account. */
+  getPositions(providerAccountId: string): Promise<BrokerPosition[]>;
+  /** Pending orders of the account. */
+  getOrders(providerAccountId: string): Promise<BrokerPendingOrder[]>;
+  /** Deals of one position, oldest first (empty when the position is unknown). */
+  getDealsByPosition(providerAccountId: string, positionId: string): Promise<BrokerDeal[]>;
+  /** Sets a position's SL/TP (repeating it is harmless). Throws `BrokerTradeRejectedError`. */
+  modifyPosition(
+    providerAccountId: string,
+    change: { positionId: string; stopLoss: string; takeProfit: string | null },
+  ): Promise<TradeActionResult>;
+  /**
+   * Closes `volume` lots of a position. Never retried automatically (a retry
+   * could close twice); throws `BrokerTradeRejectedError`.
+   */
+  closePositionPartially(
+    providerAccountId: string,
+    close: { positionId: string; volume: string },
+  ): Promise<TradeActionResult>;
+  /** Cancels a pending order. Throws `BrokerTradeRejectedError`. */
+  cancelOrder(providerAccountId: string, orderId: string): Promise<TradeActionResult>;
 }

@@ -476,3 +476,161 @@ describe('MetaApiGateway trading', () => {
     ).rejects.toBeInstanceOf(RangeError);
   });
 });
+
+describe('MetaApiGateway positions and position actions', () => {
+  const tradeOk = () =>
+    json(200, {
+      numericCode: 10009,
+      stringCode: 'TRADE_RETCODE_DONE',
+      message: 'Request completed',
+    });
+
+  it('reads positions and pending orders with our client ids', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [`${CLIENT}/users/current/accounts/${ACCOUNT}/positions`]: () =>
+        json(200, [
+          {
+            id: 46648037,
+            type: 'POSITION_TYPE_SELL',
+            symbol: 'EURUSDm',
+            time: '2026-12-09T10:00:00.000Z',
+            openPrice: 1.05782,
+            currentPrice: 1.05307,
+            volume: 0.1,
+            stopLoss: 1.06,
+            clientId: 'Tabc',
+          },
+          {
+            id: '2',
+            type: 'POSITION_TYPE_BUY',
+            symbol: 'XAUUSDm',
+            time: '2026-12-09T10:00:00.000Z',
+            openPrice: 2650.5,
+            currentPrice: 2651,
+            volume: 0.02,
+            stopLoss: 0,
+          },
+        ]),
+      [`${CLIENT}/users/current/accounts/${ACCOUNT}/orders`]: () =>
+        json(200, [
+          { id: '77', symbol: 'EURUSDm', type: 'ORDER_TYPE_BUY_LIMIT', clientId: 'Tdef' },
+        ]),
+    });
+    const gateway = gatewayWith(fetchFn);
+    await expect(gateway.getPositions(ACCOUNT)).resolves.toEqual([
+      {
+        id: '46648037',
+        symbol: 'EURUSDm',
+        direction: 'SELL',
+        volume: '0.1',
+        openPrice: '1.05782',
+        currentPrice: '1.05307',
+        stopLoss: '1.06',
+        takeProfit: null,
+        clientId: 'Tabc',
+        openedAt: new Date('2026-12-09T10:00:00.000Z'),
+      },
+      expect.objectContaining({ id: '2', direction: 'BUY', stopLoss: null, clientId: null }),
+    ]);
+    await expect(gateway.getOrders(ACCOUNT)).resolves.toEqual([
+      { id: '77', symbol: 'EURUSDm', clientId: 'Tdef' },
+    ]);
+  });
+
+  it('reads a position’s deals oldest first with entry and reason', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () =>
+        json(200, [
+          {
+            id: '3',
+            entryType: 'DEAL_ENTRY_OUT',
+            price: 1.059,
+            volume: 0.05,
+            profit: 45.5,
+            commission: -0.2,
+            swap: -0.1,
+            time: '2026-12-09T14:00:00.000Z',
+            reason: 'DEAL_REASON_TP',
+          },
+          {
+            id: '1',
+            entryType: 'DEAL_ENTRY_IN',
+            price: 1.05,
+            volume: 0.1,
+            profit: 0,
+            commission: -0.4,
+            time: '2026-12-09T10:00:00.000Z',
+          },
+          { id: '0', type: 'DEAL_TYPE_BALANCE', profit: 100, time: '2026-12-09T09:00:00.000Z' },
+        ]),
+    });
+    const deals = await gatewayWith(fetchFn).getDealsByPosition(ACCOUNT, '46648037');
+    expect(urlOf(fetchFn.mock.calls.at(-1)![0])).toBe(
+      `${CLIENT}/users/current/accounts/${ACCOUNT}/history-deals/position/46648037`,
+    );
+    expect(deals).toEqual([
+      expect.objectContaining({ id: '1', entry: 'IN', price: '1.05', swap: '0', reason: null }),
+      expect.objectContaining({
+        id: '3',
+        entry: 'OUT',
+        volume: '0.05',
+        profit: '45.5',
+        commission: '-0.2',
+        reason: 'TP',
+      }),
+    ]);
+  });
+
+  it('sends modify, partial close and cancel once each', async () => {
+    const fetchFn = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: tradeOk,
+    });
+    const gateway = gatewayWith(fetchFn);
+    await gateway.modifyPosition(ACCOUNT, {
+      positionId: '9',
+      stopLoss: '1.0502',
+      takeProfit: '1.065',
+    });
+    await gateway.closePositionPartially(ACCOUNT, { positionId: '9', volume: '0.05' });
+    await gateway.cancelOrder(ACCOUNT, '77');
+    const bodies = fetchFn.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => JSON.parse(init?.body as string) as unknown);
+    expect(bodies).toEqual([
+      { actionType: 'POSITION_MODIFY', positionId: '9', stopLoss: 1.0502, takeProfit: 1.065 },
+      { actionType: 'POSITION_PARTIAL', positionId: '9', volume: 0.05 },
+      { actionType: 'ORDER_CANCEL', orderId: '77' },
+    ]);
+  });
+
+  it('turns a refused action into a rejection and never retries a partial close', async () => {
+    const refused = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () =>
+        json(200, {
+          numericCode: 10016,
+          stringCode: 'TRADE_RETCODE_INVALID_STOPS',
+          message: 'Invalid stops',
+        }),
+    });
+    await expect(
+      gatewayWith(refused).modifyPosition(ACCOUNT, {
+        positionId: '9',
+        stopLoss: '2',
+        takeProfit: null,
+      }),
+    ).rejects.toBeInstanceOf(BrokerTradeRejectedError);
+
+    const down = fakeMetaApi({
+      [PROVISIONING]: () => json(200, deployedAccount),
+      [CLIENT]: () => json(503, {}),
+    });
+    await expect(
+      gatewayWith(down).closePositionPartially(ACCOUNT, { positionId: '9', volume: '0.05' }),
+    ).rejects.toBeInstanceOf(ExternalServiceError);
+    expect(down.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+  });
+});

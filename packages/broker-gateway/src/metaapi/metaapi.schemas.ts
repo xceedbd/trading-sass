@@ -76,6 +76,42 @@ export const tradeResponseSchema = z.looseObject({
   positionId: z.union([z.string(), z.number()]).transform(String).optional(),
 });
 
+const id = z.union([z.string().min(1), z.number()]).transform(String);
+
+export const positionSchema = z.looseObject({
+  id,
+  type: z.string(),
+  symbol: z.string(),
+  time: z.iso.datetime({ offset: true }),
+  openPrice: decimal,
+  currentPrice: decimal,
+  volume: decimal,
+  stopLoss: decimal.optional(),
+  takeProfit: decimal.optional(),
+  clientId: z.string().optional(),
+});
+export const positionsSchema = z.array(positionSchema);
+
+export const orderSchema = z.looseObject({
+  id,
+  symbol: z.string(),
+  clientId: z.string().optional(),
+});
+export const ordersSchema = z.array(orderSchema);
+
+export const dealSchema = z.looseObject({
+  id,
+  entryType: z.string().optional(),
+  price: decimal.optional(),
+  volume: decimal.optional(),
+  profit: decimal.default('0'),
+  commission: decimal.default('0'),
+  swap: decimal.default('0'),
+  time: z.iso.datetime({ offset: true }),
+  reason: z.string().optional(),
+});
+export const dealsSchema = z.array(dealSchema);
+
 /** MetaApi error body: `details` is a code string or a list of validation issues. */
 export const errorBodySchema = z.looseObject({
   error: z.string().optional(),

@@ -9,3 +9,4 @@ export * from './quote-converter.js';
 export * from './orders/order-placer.js';
 export * from './orders/trade-planner.js';
 export * from './orders/trade-store.js';
+export * from './management/trade-management.js';

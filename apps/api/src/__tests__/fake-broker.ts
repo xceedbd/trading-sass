@@ -91,4 +91,22 @@ export class FakeBroker implements IBrokerGateway {
     };
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   }
+  getPositions(): Promise<never> {
+    return Promise.reject(new Error('not used in API tests'));
+  }
+  getOrders(): Promise<never> {
+    return Promise.reject(new Error('not used in API tests'));
+  }
+  getDealsByPosition(): Promise<never> {
+    return Promise.reject(new Error('not used in API tests'));
+  }
+  modifyPosition(): Promise<never> {
+    return Promise.reject(new Error('not used in API tests'));
+  }
+  closePositionPartially(): Promise<never> {
+    return Promise.reject(new Error('not used in API tests'));
+  }
+  cancelOrder(): Promise<never> {
+    return Promise.reject(new Error('not used in API tests'));
+  }
 }
