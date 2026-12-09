@@ -27,6 +27,8 @@ export default tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
       'no-console': 'error',
+      // Class-based architecture (CLAUDE.md §4): static utility classes are allowed.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowStaticOnly: true }],
     },
   },
   {
@@ -35,7 +37,16 @@ export default tseslint.config(
   },
   {
     files: ['**/*.test.ts', '**/__tests__/**/*.ts'],
-    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      // Fakes/mocks and supertest bodies (typed `any`) are fine in tests.
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-useless-constructor': 'off',
+    },
   },
   prettier,
 );

@@ -20,5 +20,18 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo coverage"
+  },
+  "dependencies": {
+    "bullmq": "^6.7.13",
+    "express": "^5.3.0",
+    "pino": "^10.4.0",
+    "reflect-metadata": "^0.2.2",
+    "tsyringe": "^4.10.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2"
   }
 }
