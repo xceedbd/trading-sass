@@ -74,10 +74,14 @@ docs/                   spec, architecture, rules, tracker, task log
     split classes when larger.
 12. Names: classes `PascalCase`, files `kebab-case`, DB tables `snake_case`
     (via `@@map`).
-13. Frontend: API access only through `ApiClient` subclasses in
+13. API modules: add the module class to `apps/api/src/modules/index.ts`,
+    document each route in `<name>.docs.ts` (served at `/api/v1/openapi.json`),
+    and annotate nothing for declarations (apps build with `declaration: false`).
+    Tests build the app with `buildTestApp()` from `src/__tests__/test-app.ts`.
+14. Frontend: API access only through `ApiClient` subclasses in
     `apps/web/src/lib/api/`; reusable UI in `packages/ui`; Tailwind only (no
     other CSS frameworks).
-14. Database changes: edit `packages/database/prisma/schema.prisma`, then
+15. Database changes: edit `packages/database/prisma/schema.prisma`, then
     `pnpm db:migrate --name <change>`; never edit an applied migration.
     Prisma 7: connection URLs live in `packages/database/prisma.config.ts`,
     the client needs the MariaDB adapter (`DatabaseClient.create`), and the
@@ -91,8 +95,9 @@ pnpm services:up              # MySQL + Redis (docker compose up -d --wait)
 pnpm db:migrate               # prisma migrate dev (add --name <change>)
 pnpm db:seed                  # idempotent; prints one-time admin password
 pnpm db:generate | db:deploy | db:studio
-TEST_DATABASE_URL=mysql://trading:trading@127.0.0.1:3306/trading_sass_test pnpm --filter @app/database test   # DB integration tests
+TEST_DATABASE_URL=mysql://trading:trading@127.0.0.1:3306/trading_sass_test TEST_REDIS_URL=redis://127.0.0.1:6379/1 pnpm test   # incl. DB/Redis integration tests
 pnpm dev                      # all apps (turbo)
+pnpm --filter @app/api dev    # API on :4000 (tsx watch, reads root .env)
 pnpm lint && pnpm typecheck && pnpm test
 pnpm format            # prettier --write (format:check in CI)
 pnpm --filter @app/analysis-engine test
