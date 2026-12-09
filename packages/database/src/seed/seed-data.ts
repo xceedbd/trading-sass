@@ -129,64 +129,25 @@ export const SYMBOLS: SymbolSeed[] = [
   },
 ];
 
-/** Shared defaults from docs/DETECTION_RULES.md; per-style overrides below. */
-const COMMON_ENGINE_PARAMS = {
-  breakBy: 'close',
-  minSwingAtr: 1.0,
-  atrPeriod: 14,
-  impulseAtr: 1.5,
-  maxBaseCandles: 5,
-  baseCandleMaxAtr: 0.6,
-  zoneMode: 'bodyToWick',
-  fvgMinAtr: 0.2,
-  fvgFillRule: 'half',
-  eqToleranceAtr: 0.1,
-  trendlineMaxDevAtr: 0.15,
-  sweepMinAtr: 0.1,
-  minRangeCandles: 20,
-  rangeMaxAtr: 6,
-  deviationMaxRangePct: 0.25,
-  bollinger: { period: 20, stdDev: 2, squeezePercentile: 0.3, lookback: 100 },
-  biasNeutralThreshold: 0.3,
-  minConfluences: 3,
-  minRiskReward: 3,
-  entryMode: 'zoneEdge',
-  slBufferAtr: 0.1,
-  partialCloseAtR: 2,
-  partialClosePct: 50,
+/**
+ * Engine configs v1, in the shape `EngineConfig.parse` (@app/analysis-engine)
+ * reads: `{ structure, zone, liquidity, range, signal }`. Empty sections use
+ * the engine defaults from docs/DETECTION_RULES.md. The owner rules are
+ * written out so they are visible in the admin editor; the engine refuses
+ * anything looser (≥ 3 confluences, RR ≥ 1:3; TP1 at 1:2 is fixed).
+ */
+const ENGINE_PARAMS = {
+  structure: {},
+  zone: {},
+  liquidity: {},
+  range: {},
+  signal: { minConfluences: 3, minRiskReward: 3, entryMode: 'edge', slBufferAtr: 0.1 },
 } as const;
 
 export const ENGINE_CONFIGS: { style: TradingStyle; params: Record<string, unknown> }[] = [
-  {
-    style: 'SWING',
-    params: {
-      ...COMMON_ENGINE_PARAMS,
-      timeframes: { bias: ['MN1', 'W1', 'D1'], structure: [], entry: ['H4', 'H1'] },
-      biasWeights: { MN1: 0.2, W1: 0.3, D1: 0.5 },
-      swingLookback: { htf: 5, mtf: 3, ltf: 3 },
-      expiryMinutes: 7200,
-    },
-  },
-  {
-    style: 'DAY',
-    params: {
-      ...COMMON_ENGINE_PARAMS,
-      timeframes: { bias: ['D1', 'H12', 'H6'], structure: ['H1', 'M30'], entry: ['M15', 'M5'] },
-      biasWeights: { D1: 0.5, H12: 0.3, H6: 0.2 },
-      swingLookback: { htf: 5, mtf: 3, ltf: 2 },
-      expiryMinutes: 720,
-    },
-  },
-  {
-    style: 'SCALP',
-    params: {
-      ...COMMON_ENGINE_PARAMS,
-      timeframes: { bias: ['H6', 'H4'], structure: ['M30'], entry: ['M5', 'M3', 'M2', 'M1'] },
-      biasWeights: { H6: 0.5, H4: 0.5 },
-      swingLookback: { htf: 3, mtf: 3, ltf: 2 },
-      expiryMinutes: 120,
-    },
-  },
+  { style: 'SWING', params: ENGINE_PARAMS },
+  { style: 'DAY', params: ENGINE_PARAMS },
+  { style: 'SCALP', params: ENGINE_PARAMS },
 ];
 
 /** Runtime settings (admin-editable). */

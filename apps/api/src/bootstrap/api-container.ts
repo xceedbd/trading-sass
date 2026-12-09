@@ -8,7 +8,10 @@ import {
   SystemClock,
   TOKENS,
   type DependencyContainer,
+  BullJobQueue,
+  NoJobQueue,
   type IClock,
+  type IJobQueue,
   type IMailer,
   type IPaymentGateway,
   type Logger,
@@ -32,6 +35,8 @@ export interface ApiContainerDeps {
   mailer?: IMailer;
   /** Defaults to NOWPayments when its keys are set; otherwise billing is unavailable. */
   paymentGateway?: IPaymentGateway;
+  /** Defaults to BullMQ on `redis`; without Redis every enqueue fails. */
+  jobQueue?: IJobQueue;
   /** Overrides the default database/redis checks (tests). */
   healthChecks?: IHealthCheck[];
 }
@@ -59,6 +64,10 @@ export class ApiContainer {
     container.registerInstance(ApiDocs, new ApiDocs(config.get('APP_VERSION')));
     if (deps.prisma !== undefined) container.registerInstance(API_TOKENS.Prisma, deps.prisma);
     if (deps.redis !== undefined) container.registerInstance(API_TOKENS.Redis, deps.redis);
+    container.registerInstance(
+      TOKENS.JobQueue,
+      deps.jobQueue ?? (deps.redis === undefined ? new NoJobQueue() : new BullJobQueue(deps.redis)),
+    );
 
     const checks = deps.healthChecks ?? ApiContainer.defaultChecks(deps);
     for (const check of checks) container.registerInstance(API_TOKENS.HealthChecks, check);

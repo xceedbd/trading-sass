@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_QUEUE_NAMES,
   LoggerFactory,
+  QUEUE_NAMES,
   QueueProducer,
+  RecordingJobQueue,
   WorkerRegistry,
   type IManagedWorker,
 } from '../index.js';
@@ -60,5 +62,25 @@ describe('WorkerRegistry', () => {
     expect(() => new WorkerRegistry([new FakeWorker('a')], logger).startAll(conn, ['b'])).toThrow(
       /Unknown queues/,
     );
+  });
+});
+
+describe('RecordingJobQueue', () => {
+  it('records jobs and ignores a repeated job id, like BullMQ', async () => {
+    const queue = new RecordingJobQueue();
+    await queue.enqueue({
+      queue: QUEUE_NAMES.BACKTEST,
+      name: 'run',
+      data: { runId: 'a' },
+      jobId: 'backtest:a',
+    });
+    await queue.enqueue({
+      queue: QUEUE_NAMES.BACKTEST,
+      name: 'run',
+      data: { runId: 'a' },
+      jobId: 'backtest:a',
+    });
+    await queue.enqueue({ queue: QUEUE_NAMES.BACKTEST, name: 'run', data: { runId: 'b' } });
+    expect(queue.jobs.map((j) => j.data)).toEqual([{ runId: 'a' }, { runId: 'b' }]);
   });
 });

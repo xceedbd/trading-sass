@@ -102,7 +102,9 @@ docs/                   spec, architecture, rules, tracker, task log
 15. Workers: one `BaseWorker` subclass per queue (names in core
     `QUEUE_NAMES`), registered in `apps/worker/src/jobs/index.ts`. Producers
     use `QueueProducer` with a deterministic `jobId` for anything that must
-    not run twice. New env vars used by tests must be added to the `test`
+    not run twice. API services enqueue through `IJobQueue`
+    (`TOKENS.JobQueue`; `RecordingJobQueue` in tests), never BullMQ directly;
+    share job names/ids with the worker via core (e.g. `backtestJobId`). New env vars used by tests must be added to the `test`
     task `env` list in `turbo.json`, or Turbo hides them.
 16. Database changes: edit `packages/database/prisma/schema.prisma`, then
     `pnpm db:migrate --name <change>`; never edit an applied migration.

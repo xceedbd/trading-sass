@@ -8,8 +8,13 @@ export const QUEUE_NAMES = {
   TRADE_MANAGEMENT: 'trade-management',
   NOTIFICATIONS: 'notifications',
   BILLING: 'billing',
+  BACKTEST: 'backtest',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
 export const ALL_QUEUE_NAMES: readonly QueueName[] = Object.values(QUEUE_NAMES);
+
+/** Backtest queue job (F-027b): API producer and worker consumer share these. */
+export const BACKTEST_RUN_JOB = 'run';
+export const backtestJobId = (runId: string): string => `backtest:${runId}`;
