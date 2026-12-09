@@ -3,6 +3,7 @@ import {
   createChildContainer,
   InMemoryEventBus,
   LogMailer,
+  SecretBox,
   LoggerFactory,
   SystemClock,
   TOKENS,
@@ -47,6 +48,7 @@ export class ApiContainer {
       TOKENS.Mailer,
       deps.mailer ?? new LogMailer(logger, { logBodies: !config.isProduction }),
     );
+    container.registerInstance(SecretBox, new SecretBox(config.get('ENCRYPTION_KEY')));
     container.registerInstance('APP_VERSION', config.get('APP_VERSION'));
     container.registerInstance(ApiDocs, new ApiDocs(config.get('APP_VERSION')));
     if (deps.prisma !== undefined) container.registerInstance(API_TOKENS.Prisma, deps.prisma);

@@ -31,6 +31,10 @@ export const apiEnvSchema = baseEnvSchema.extend({
   /** HMAC key for hashing refresh and one-time tokens before they are stored. */
   AUTH_TOKEN_SECRET: z.string().min(32, 'Use at least 32 characters'),
   REFRESH_TOKEN_TTL: Duration.schema('30d'),
+  /** 32-byte key (64 hex chars) for secrets at rest, e.g. TOTP seeds. `openssl rand -hex 32`. */
+  ENCRYPTION_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, 'Use 64 hex characters'),
+  /** Name shown in authenticator apps. */
+  TOTP_ISSUER: z.string().min(1).max(40).default('Trading SaaS'),
   /** `Secure` flag on the refresh cookie; defaults to on in production. */
   COOKIE_SECURE: z
     .enum(['true', 'false'])

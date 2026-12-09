@@ -19,10 +19,12 @@ import { AuthService } from './services/auth.service.js';
 import { PasswordHasher } from './services/password-hasher.js';
 import { SecureTokens } from './services/secure-tokens.js';
 import { SessionService } from './services/session.service.js';
+import { TwoFactorService } from './services/two-factor.service.js';
+import { TwoFactorController } from './two-factor.controller.js';
 
 /**
  * Accounts and sessions: register, login, rotating refresh tokens, logout,
- * email verification, password reset. Exports `AuthGuard` for other modules.
+ * email verification, password reset, TOTP two-factor. Exports `AuthGuard` for other modules.
  */
 export class AuthModule extends BaseModule {
   readonly name = 'auth';
@@ -37,11 +39,13 @@ export class AuthModule extends BaseModule {
       SecureTokens,
       AccessTokenService,
       SessionService,
+      TwoFactorService,
       AccountService,
       AuthService,
       AuthCookie,
       AuthGuard,
       AuthController,
+      TwoFactorController,
     ]) {
       container.registerSingleton(cls as new (...args: never[]) => unknown);
     }
@@ -60,6 +64,7 @@ export class AuthModule extends BaseModule {
     });
     return buildAuthRoutes(
       container.resolve(AuthController),
+      container.resolve(TwoFactorController),
       container.resolve(AuthGuard),
       limiter,
     );

@@ -17,6 +17,27 @@ Template:
 
 ---
 
+## 2026-12-09 · F-011 · Two-factor auth (TOTP)
+- Status: DONE
+- What changed: `Totp` (RFC 6238, SHA1/30 s/6 digits, ±1 step, base32,
+  otpauth URL; no new dependency), `TwoFactorService`, `TwoFactorController`
+  with `POST /auth/2fa/setup|enable|disable`; login checks `totpCode` when 2FA
+  is on. Core `SecretBox` (AES-256-GCM, `v1:iv:tag:data`) encrypts the seed.
+  Migration `two_factor_last_step` adds `users.twoFactorLastStep` so every
+  code works once. New env: `ENCRYPTION_KEY` (64 hex, required), `TOTP_ISSUER`.
+- Tests: RFC 6238 test vectors, replay/window tests, SecretBox tamper tests,
+  5 MySQL flow tests (setup stores encrypted seed, enable needs setup + valid
+  code, login requires code and refuses reuse, disable needs password + code,
+  routes need auth).
+- Decisions: setup keeps 2FA off until a code confirms it; disabling needs
+  password and code; password is checked before the code at login so codes
+  can't be probed without it.
+- Follow-ups / open questions: recovery codes (lost phone) and making 2FA
+  mandatory for admins (ARCHITECTURE §7) come with the admin work (F-040).
+  Losing `ENCRYPTION_KEY` makes stored seeds unreadable: keep it in the secret
+  manager with backups.
+- PR / commit: F-011 PR
+
 ## 2026-12-09 · F-010 · Auth module
 - Status: DONE
 - What changed: `apps/api/src/modules/auth/`: register (creates user + ToS/Risk

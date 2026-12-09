@@ -33,7 +33,7 @@ Rules:
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
 | F-010 | Auth module: register, login, refresh rotation, logout, email verify, password reset (argon2id, JWT) | F-006 | DONE | Integration tests for all flows; tokens rotate; reused refresh token revokes session | `modules/auth`; JWT access (15m) + rotating refresh cookie; `AuthGuard` for other modules; emails via `IMailer` (LogMailer until a provider is chosen) |
-| F-011 | 2FA (TOTP) enable/verify/disable | F-010 | TODO | Tests; secret encrypted at rest | |
+| F-011 | 2FA (TOTP) enable/verify/disable | F-010 | DONE | Tests; secret encrypted at rest | RFC 6238 `Totp` (no new deps), seed AES-256-GCM via core `SecretBox`, codes single-use (`twoFactorLastStep`). Recovery codes not yet |
 | F-012 | Consents & country: ToS/Risk/Privacy versioned consent, country allow-list check | F-010 | TODO | Blocked country cannot subscribe; consents logged | |
 | F-013 | Plans module + admin CRUD (price, maxSymbols, maxBrokerAccounts editable) | F-010 | TODO | Admin-only routes guarded; tests | |
 | F-014 | `IPaymentGateway` + `NowPaymentsGateway` (create invoice, verify IPN HMAC) | F-013 | TODO | Unit tests with recorded payloads; signature check enforced | Needs NOWPayments API key (sandbox) |

@@ -12,7 +12,6 @@ import {
   EmailTakenError,
   InvalidCredentialsError,
   InvalidTokenError,
-  TwoFactorRequiredError,
 } from '../auth.errors.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import { AccessTokenService } from './access-token.service.js';
@@ -20,6 +19,7 @@ import { AccountService } from './account.service.js';
 import { AuthUserMapper } from './auth-user.mapper.js';
 import { PasswordHasher } from './password-hasher.js';
 import { SessionService, type ClientMeta, type IssuedSession } from './session.service.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 /** What the controller sends back: the body, plus the refresh token for the cookie. */
 export interface AuthResult {
@@ -41,6 +41,7 @@ export class AuthService extends BaseService {
     private readonly sessions: SessionService,
     private readonly accessTokens: AccessTokenService,
     private readonly account: AccountService,
+    private readonly twoFactor: TwoFactorService,
   ) {
     super(logger);
   }
@@ -82,10 +83,7 @@ export class AuthService extends BaseService {
         : await this.hasher.verify(user.passwordHash, dto.password);
     if (user === null || !valid) throw new InvalidCredentialsError();
     if (DISABLED_STATUSES.includes(user.status)) throw new AccountDisabledError();
-    if (user.twoFactorEnabled) {
-      // TOTP verification is added with 2FA (F-011); until then 2FA accounts can't log in here.
-      throw new TwoFactorRequiredError();
-    }
+    if (user.twoFactorEnabled) await this.twoFactor.verifyLogin(user, dto.totpCode);
     await this.users.recordLogin(user.id, this.clock.now());
     return this.issue(user, await this.sessions.start(user.id, meta));
   }

@@ -38,6 +38,18 @@ export const totpCodeSchema = z.object({
 });
 export type TotpCodeDto = z.output<typeof totpCodeSchema>;
 
+/** Turning 2FA off needs both the password and a current code. */
+export const disableTwoFactorSchema = totpCodeSchema.extend({
+  password: z.string().min(1).max(128),
+});
+export type DisableTwoFactorDto = z.output<typeof disableTwoFactorSchema>;
+
+/** Returned by 2FA setup: show `otpauthUrl` as a QR code, `secret` for manual entry. */
+export interface TwoFactorSetup {
+  secret: string;
+  otpauthUrl: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
