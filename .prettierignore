@@ -7,3 +7,4 @@ pnpm-lock.yaml
 packages/database/prisma/migrations
 # Hand-written docs: keep their layout
 *.md
+**/generated/

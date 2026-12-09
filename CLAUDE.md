@@ -79,13 +79,19 @@ docs/                   spec, architecture, rules, tracker, task log
     other CSS frameworks).
 14. Database changes: edit `packages/database/prisma/schema.prisma`, then
     `pnpm db:migrate --name <change>`; never edit an applied migration.
+    Prisma 7: connection URLs live in `packages/database/prisma.config.ts`,
+    the client needs the MariaDB adapter (`DatabaseClient.create`), and the
+    generated client (`src/generated`, git-ignored) comes from `db:generate`.
+    Never run `prisma migrate reset` (destructive; Prisma blocks it for agents).
 
 ## 5. Commands
 ```
 pnpm install
 pnpm services:up              # MySQL + Redis (docker compose up -d --wait)
-pnpm db:migrate               # prisma migrate dev
-pnpm db:seed
+pnpm db:migrate               # prisma migrate dev (add --name <change>)
+pnpm db:seed                  # idempotent; prints one-time admin password
+pnpm db:generate | db:deploy | db:studio
+TEST_DATABASE_URL=mysql://trading:trading@127.0.0.1:3306/trading_sass_test pnpm --filter @app/database test   # DB integration tests
 pnpm dev                      # all apps (turbo)
 pnpm lint && pnpm typecheck && pnpm test
 pnpm format            # prettier --write (format:check in CI)

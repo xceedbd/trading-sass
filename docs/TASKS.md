@@ -17,6 +17,35 @@ Template:
 
 ---
 
+## 2026-12-09 · F-004 · Database package (`packages/database`)
+- Status: DONE
+- What changed: Prisma **7.10** setup: `prisma.config.ts` (URLs + seed; loads
+  root `.env`), generator `prisma-client` → `src/generated/prisma` (ESM, `.js`
+  imports, git-ignored, generated on build/typecheck/test), MySQL via
+  `@prisma/adapter-mariadb`. `DatabaseClient.create()` (URL → pool config,
+  UTC), `PrismaTransactionRunner` (implements core `ITransactionRunner`),
+  first migration `20261209164212_init` (27 tables), `DatabaseSeeder`
+  (idempotent upserts): 3 plans ($49/$99/$199, 5/10/15 symbols), 15 launch
+  symbols, engine config v1 per style (DETECTION_RULES defaults incl. ≥3
+  confluences, RR ≥ 3, 50% at 1:2), app settings (kill switch off, US blocked,
+  trial disabled, billing, legal versions), admin user (argon2id; one-time
+  generated password if `SEED_ADMIN_PASSWORD` empty). Root scripts
+  `db:generate|migrate|deploy|reset|seed|studio`.
+- Tests: 7 unit tests (seed data rules, URL parsing) + 4 integration tests
+  against MySQL when `TEST_DATABASE_URL` is set (seeding idempotent, argon2id
+  hash verifies, Decimal precision, real Prisma delegate works with core
+  `BaseRepository`, transaction rollback). Ran green locally against the
+  Docker MySQL twice (re-runnable). Lint/typecheck/test/build/format green.
+- Decisions: Prisma 7 needs a driver adapter and moves URLs out of the
+  schema. Test DB is prepared with **`migrate deploy`** (non-destructive);
+  Prisma refuses `migrate reset` when run by an AI agent without the owner's
+  explicit consent, so tests never rely on resets. Plan prices are only set on
+  create, so re-seeding never overwrites admin edits.
+- Follow-ups / open questions: confirm launch symbols, broker accounts per
+  plan (seeded 1/2/3), and whether Exness feed names use the `m` suffix.
+  CI (F-009) must set `TEST_DATABASE_URL` so integration tests run.
+- PR / commit: F-004 PR
+
 ## 2026-12-09 · F-003 · Core base classes (`packages/core`)
 - Status: DONE
 - What changed: `@app/core` now provides
