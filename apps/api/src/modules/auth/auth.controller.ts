@@ -7,12 +7,12 @@ import {
   verifyEmailSchema,
 } from '@app/shared';
 import type { Request, Response } from 'express';
+import { ClientMetaReader } from '../../http/client-meta.js';
 import { AuthCookie } from './auth.cookie.js';
 import { InvalidTokenError } from './auth.errors.js';
 import { AuthGuard } from './auth.guard.js';
 import { AccountService } from './services/account.service.js';
 import { AuthService, type AuthResult } from './services/auth.service.js';
-import type { ClientMeta } from './services/session.service.js';
 
 @injectable()
 export class AuthController extends BaseController {
@@ -26,14 +26,14 @@ export class AuthController extends BaseController {
 
   readonly register = this.handle(async (req: Request, res: Response) => {
     const dto = ValidationPipe.get(res, 'body', registerSchema);
-    const result = await this.auth.register(dto, AuthController.meta(req));
+    const result = await this.auth.register(dto, ClientMetaReader.from(req));
     this.setSession(res, result);
     this.created(res, result.body);
   });
 
   readonly login = this.handle(async (req: Request, res: Response) => {
     const dto = ValidationPipe.get(res, 'body', loginSchema);
-    const result = await this.auth.login(dto, AuthController.meta(req));
+    const result = await this.auth.login(dto, ClientMetaReader.from(req));
     this.setSession(res, result);
     this.ok(res, result.body);
   });
@@ -86,12 +86,5 @@ export class AuthController extends BaseController {
 
   private setSession(res: Response, result: AuthResult): void {
     this.cookie.set(res, result.refreshToken, result.refreshExpiresAt);
-  }
-
-  private static meta(req: Request): ClientMeta {
-    return {
-      ip: req.ip?.slice(0, 45) ?? null,
-      userAgent: req.get('user-agent')?.slice(0, 255) ?? null,
-    };
   }
 }

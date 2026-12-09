@@ -17,6 +17,26 @@ Template:
 
 ---
 
+## 2026-12-09 · F-012 · Consents & country check
+- Status: DONE
+- What changed: `settings` module (`SettingsService` reads `app_settings` with
+  zod + defaults: `BLOCKED_COUNTRIES`, `LEGAL_VERSIONS`); `consents` module:
+  `GET /consents/documents`, `GET /consents/me`, `POST /consents` (current
+  version only), `GET /consents/eligibility`; `EligibilityService`
+  (`check` / `assertCanSubscribe`: country set and not blocked + all current
+  consents). Sign-up now also requires `acceptPrivacyPolicy` and stores all
+  three consents at the versions from `LEGAL_VERSIONS` (replaces the
+  hard-coded `LEGAL_DOC_VERSIONS`). `ClientMeta` moved to `http/client-meta.ts`.
+- Tests: 5 MySQL flows (versions, sign-up consents → eligible, US blocked,
+  bumped version needs re-acceptance and stale version refused, auth needed),
+  eligibility and settings unit tests; register tests updated.
+- Decisions: country blocking applies to subscribing, not to sign-up (FR-4).
+  `AUTO_TRADING` consent is not accepted here; it's per broker account (F-037).
+  Changing a version in admin forces re-acceptance before (re)subscribing.
+- Follow-ups / open questions: final blocked-country list waits on SPEC §7 Q2
+  (company and target countries). Admin editing of settings comes with F-040.
+- PR / commit: F-012 PR
+
 ## 2026-12-09 · F-011 · Two-factor auth (TOTP)
 - Status: DONE
 - What changed: `Totp` (RFC 6238, SHA1/30 s/6 digits, ±1 step, base32,

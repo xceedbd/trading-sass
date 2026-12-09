@@ -84,6 +84,8 @@ docs/                   spec, architecture, rules, tracker, task log
     Email goes through `IMailer` (`TOKENS.Mailer`), never a provider SDK.
     Secrets stored in the DB (TOTP seeds, bot tokens) are encrypted with core
     `SecretBox` (resolve it from the container; key = `ENCRYPTION_KEY`).
+    Admin-editable settings (`app_settings`) are read only through
+    `SettingsService` (typed, zod-checked, with defaults).
 14. Frontend: API access only through `ApiClient` subclasses in
     `apps/web/src/lib/api/` (instances in `api` from `@/lib/api`); server
     state via TanStack Query; reusable UI in `packages/ui`; Tailwind only

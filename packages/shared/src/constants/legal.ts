@@ -1,10 +1,12 @@
 /**
- * Versions of the legal documents a user accepts at sign-up. Bump a version
- * when its text changes; consents are stored with the version accepted.
- * (Versioned consent management arrives in F-012.)
+ * Legal documents a customer must have accepted (in their current version)
+ * before subscribing. Current versions live in the `LEGAL_VERSIONS` app
+ * setting so the admin can bump them; AUTO_TRADING is accepted per broker
+ * account when auto-trading is switched on (F-037).
  */
-export const LEGAL_DOC_VERSIONS = {
-  TERMS_OF_SERVICE: '2026-12-09',
-  RISK_DISCLOSURE: '2026-12-09',
-  PRIVACY_POLICY: '2026-12-09',
-} as const;
+export const REQUIRED_LEGAL_DOCS = [
+  'TERMS_OF_SERVICE',
+  'RISK_DISCLOSURE',
+  'PRIVACY_POLICY',
+] as const;
+export type RequiredLegalDoc = (typeof REQUIRED_LEGAL_DOCS)[number];

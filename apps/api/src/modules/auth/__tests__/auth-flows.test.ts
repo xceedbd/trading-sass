@@ -47,6 +47,7 @@ describe.runIf(Boolean(dbUrl))('auth flows with MySQL', () => {
       country: 'BD',
       acceptTerms: true,
       acceptRiskDisclosure: true,
+      acceptPrivacyPolicy: true,
     });
   const login = (email: string, password = PASSWORD) =>
     request(app).post('/api/v1/auth/login').send({ email, password });
@@ -75,6 +76,7 @@ describe.runIf(Boolean(dbUrl))('auth flows with MySQL', () => {
     });
     expect(user.passwordHash.startsWith('$argon2id$')).toBe(true);
     expect(user.consents.map((c) => c.type).sort()).toEqual([
+      'PRIVACY_POLICY',
       'RISK_DISCLOSURE',
       'TERMS_OF_SERVICE',
     ]);
@@ -148,6 +150,7 @@ describe.runIf(Boolean(dbUrl))('auth flows with MySQL', () => {
       country: 'BD',
       acceptTerms: true,
       acceptRiskDisclosure: true,
+      acceptPrivacyPolicy: true,
     });
     localClock.advance(16 * 60_000);
     const me = await request(local)

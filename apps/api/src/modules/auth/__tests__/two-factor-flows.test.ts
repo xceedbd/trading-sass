@@ -37,6 +37,7 @@ describe.runIf(Boolean(dbUrl))('two-factor auth with MySQL', () => {
       country: 'BD',
       acceptTerms: true,
       acceptRiskDisclosure: true,
+      acceptPrivacyPolicy: true,
     });
     return { email, token: String(res.body.data.accessToken) };
   };

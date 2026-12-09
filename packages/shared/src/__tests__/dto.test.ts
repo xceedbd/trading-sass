@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  acceptConsentSchema,
   connectBrokerAccountSchema,
   decimalString,
   emailSchema,
@@ -50,8 +51,24 @@ describe('auth', () => {
   it('requires consents and a valid country', () => {
     const base = { email: 'a@b.co', password: 'longenough1', country: 'bd' };
     expect(registerSchema.safeParse(base).success).toBe(false);
-    const ok = registerSchema.parse({ ...base, acceptTerms: true, acceptRiskDisclosure: true });
+    const consents = { acceptTerms: true, acceptRiskDisclosure: true };
+    expect(registerSchema.safeParse({ ...base, ...consents }).success).toBe(false);
+    const ok = registerSchema.parse({ ...base, ...consents, acceptPrivacyPolicy: true });
     expect(ok.country).toBe('BD');
+  });
+});
+
+describe('consents', () => {
+  it('accepts only the documents a user signs before subscribing', () => {
+    expect(acceptConsentSchema.safeParse({ type: 'PRIVACY_POLICY', version: '0.1' }).success).toBe(
+      true,
+    );
+    expect(acceptConsentSchema.safeParse({ type: 'AUTO_TRADING', version: '0.1' }).success).toBe(
+      false,
+    );
+    expect(acceptConsentSchema.safeParse({ type: 'TERMS_OF_SERVICE', version: '' }).success).toBe(
+      false,
+    );
   });
 });
 

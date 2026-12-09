@@ -1,12 +1,6 @@
 import { BaseService, inject, injectable, TOKENS, type IClock, type Logger } from '@app/core';
 import { Prisma, type User } from '@app/database';
-import {
-  LEGAL_DOC_VERSIONS,
-  type AuthSession,
-  type AuthUser,
-  type LoginDto,
-  type RegisterDto,
-} from '@app/shared';
+import { type AuthSession, type AuthUser, type LoginDto, type RegisterDto } from '@app/shared';
 import {
   AccountDisabledError,
   EmailTakenError,
@@ -18,7 +12,9 @@ import { AccessTokenService } from './access-token.service.js';
 import { AccountService } from './account.service.js';
 import { AuthUserMapper } from './auth-user.mapper.js';
 import { PasswordHasher } from './password-hasher.js';
-import { SessionService, type ClientMeta, type IssuedSession } from './session.service.js';
+import type { ClientMeta } from '../../../http/client-meta.js';
+import { ConsentsService } from '../../consents/consents.service.js';
+import { SessionService, type IssuedSession } from './session.service.js';
 import { TwoFactorService } from './two-factor.service.js';
 
 /** What the controller sends back: the body, plus the refresh token for the cookie. */
@@ -42,13 +38,13 @@ export class AuthService extends BaseService {
     private readonly accessTokens: AccessTokenService,
     private readonly account: AccountService,
     private readonly twoFactor: TwoFactorService,
+    private readonly consents: ConsentsService,
   ) {
     super(logger);
   }
 
   async register(dto: RegisterDto, meta: ClientMeta): Promise<AuthResult> {
     if ((await this.users.findByEmail(dto.email)) !== null) throw new EmailTakenError();
-    const consent = { ip: meta.ip, userAgent: meta.userAgent };
     let user: User;
     try {
       user = await this.users.createWithConsents(
@@ -58,10 +54,7 @@ export class AuthService extends BaseService {
           name: dto.name ?? null,
           country: dto.country,
         },
-        [
-          { type: 'TERMS_OF_SERVICE', version: LEGAL_DOC_VERSIONS.TERMS_OF_SERVICE, ...consent },
-          { type: 'RISK_DISCLOSURE', version: LEGAL_DOC_VERSIONS.RISK_DISCLOSURE, ...consent },
-        ],
+        await this.consents.signUpConsents(meta),
       );
     } catch (error) {
       // Two sign-ups with the same email at once: the unique index decides.

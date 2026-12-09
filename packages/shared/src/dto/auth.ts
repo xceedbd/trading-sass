@@ -8,6 +8,7 @@ export const registerSchema = z.object({
   country: countryCodeSchema,
   acceptTerms: z.literal(true, 'You must accept the Terms of Service'),
   acceptRiskDisclosure: z.literal(true, 'You must accept the Risk Disclosure'),
+  acceptPrivacyPolicy: z.literal(true, 'You must accept the Privacy Policy'),
 });
 export type RegisterDto = z.output<typeof registerSchema>;
 
