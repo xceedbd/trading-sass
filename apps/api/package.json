@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@app/billing": "workspace:*",
+    "@app/broker-gateway": "workspace:*",
     "@app/core": "workspace:*",
     "@app/database": "workspace:*",
     "@app/notifications": "workspace:*",

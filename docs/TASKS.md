@@ -17,6 +17,27 @@ Template:
 
 ---
 
+## 2026-12-09 · F-034 · Broker accounts: connect, sync, remove
+- Status: DONE (API; web pages in F-039)
+- What changed: shared `BrokerAccountDto`; API env `METAAPI_TOKEN`,
+  `API_TOKENS.Broker` box (gateway + wait), module `broker-accounts`
+  (errors, repository, mapper, service, controller, routes, docs);
+  `buildTestApp` takes `brokerGateway` and `logger`.
+- Tests: API 5 with a fake gateway and a captured logger: connect → sync →
+  limit 422 → duplicate 409 → remove → reconnect with a new request id;
+  password absent from the DB row, logs and responses; investor password ⇒
+  READONLY + auto-trade off; pending provisioning resumes with the same
+  request id; rejected login leaves nothing and doesn't use the limit; 402
+  without a plan; 503 without a gateway.
+- Decisions: the password lives only in the request, so the "still
+  detecting" case retries inside the request (3 tries, ≤10 s waits) and
+  then asks the user to submit again rather than storing anything. Access
+  type comes from the terminal's `tradeAllowed`. Removal keeps the row
+  (trade history) as REMOVED.
+- Follow-ups: open positions (FR-13) need a gateway method (F-036/F-039);
+  periodic status sync worker; live check with the owner's METAAPI_TOKEN.
+- PR / commit: see PR "F-034: Broker accounts"
+
 ## 2026-12-09 · F-033 · Customer signals dashboard + signal page
 - Status: DONE
 - What changed: shared `SignalDetailDto`, `SignalCandleDto`,

@@ -75,7 +75,7 @@ Rules:
 
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
-| F-034 | Broker accounts module: connect (provision via MetaApi, password never stored), status sync, remove | F-017, F-010 | TODO | Test asserts no password persisted/logged | |
+| F-034 | Broker accounts module: connect (provision via MetaApi, password never stored), status sync, remove | F-017, F-010 | DONE | Test asserts no password persisted/logged | API `/broker-accounts` (list, connect 201/202, `/:id/refresh`, delete); plan `maxBrokerAccounts`; access type from `tradeAllowed`. Open positions + periodic worker sync left for F-039; live check pending owner METAAPI_TOKEN |
 | F-035 | Risk settings + PositionSizer + DailyLossGuard + kill switch | F-034 | TODO | Lot math unit tests incl. lot step & min lot | |
 | F-036 | Manual trade from signal (pre-filled, editable) | F-035, F-033 | TODO | Demo account E2E | |
 | F-037 | Auto-trading: opt-in consent + 2FA, ExecutionWorker (locks, idempotency, live price re-check, spread check) | F-035, F-032, F-011 | TODO | Never double-orders under retries (test) | |
