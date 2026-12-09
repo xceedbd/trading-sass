@@ -38,3 +38,16 @@ describe('errors', () => {
     expect(errorMessage(new Error('stack trace'))).toBe('Something went wrong. Please try again.');
   });
 });
+
+describe('form value helpers', () => {
+  it('accept default values that are already numbers or null', async () => {
+    const { optionalNumber, optionalText } = await import('@/lib/forms');
+    expect(optionalNumber(5)).toBe(5);
+    expect(optionalNumber(' 7 ')).toBe(7);
+    expect(optionalNumber('')).toBeUndefined();
+    expect(optionalNumber(null)).toBeUndefined();
+    expect(optionalText(null)).toBeUndefined();
+    expect(optionalText('  ')).toBeUndefined();
+    expect(optionalText('Gold')).toBe('Gold');
+  });
+});

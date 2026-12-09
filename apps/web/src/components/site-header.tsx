@@ -31,6 +31,11 @@ export function SiteHeader() {
               <Link href="/billing" className="text-text-muted hover:text-text">
                 Billing
               </Link>
+              {state.user.role === 'ADMIN' && (
+                <Link href="/admin/symbols" className="text-text-muted hover:text-text">
+                  Admin
+                </Link>
+              )}
               <span className="hidden text-text-muted sm:inline">{state.user.email}</span>
               <Button variant="secondary" onClick={() => void signOut()}>
                 Sign out

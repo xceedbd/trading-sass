@@ -45,7 +45,7 @@ Rules:
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
 | F-017 | `packages/broker-gateway`: `IBrokerGateway` interface + `MetaApiGateway` (provision account, candles, ticks stream, account info) | F-003 | DONE | Contract tests with mocked SDK | REST client (not the SDK) on core `BaseGateway`, contract tests against a faked MetaApi built from the REST docs. Ticks = `PollingPriceStream`. Not yet checked against a live account: needs the owner's `METAAPI_TOKEN` (and demo account) |
-| F-018 | Symbols module + SymbolMap + admin UI | F-013 | TODO | CRUD tests | |
+| F-018 | Symbols module + SymbolMap + admin UI | F-013 | DONE | CRUD tests | API `symbols` module (public active list; admin create/edit/hide; per-broker maps, one per server) + `SymbolsService.specFor` (broker name + lot rules, defaults when unmapped). Admin page `/admin/symbols`. Launch symbol list still to be confirmed by owner (SPEC §7 Q6) |
 | F-019 | Market data: backfill history, live M1 ingest from Exness feed account, `CandleAggregator` resampling to all TFs, `candle.closed` events | F-017, F-018, F-007 | TODO | Resampling unit tests (M1→M2…MN1) match broker candles | |
 | F-020 | Engine: SwingDetector + StructureAnalyzer (BOS, CHoCH, protected/targeted, internal vs external, staircase, bias vote) | F-005 | TODO | Fixture tests per rule in DETECTION_RULES §1–2 | |
 | F-021 | Engine: ZoneDetector (pivot single/multi, range, internal range, FVG, decisional/extreme, breaker/flip, validity, score) | F-020 | TODO | Fixture tests §3, §9 | |

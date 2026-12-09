@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form';
 import { session } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { safeNextPath } from '@/lib/format';
+import { optionalText } from '@/lib/forms';
 
 export function RegisterForm() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export function RegisterForm() {
           label="Name (optional)"
           autoComplete="name"
           error={errors.name?.message}
-          {...register('name', { setValueAs: (v: string) => (v.trim() === '' ? undefined : v) })}
+          {...register('name', { setValueAs: optionalText })}
         />
         <TextField
           label="Email"

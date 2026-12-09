@@ -17,6 +17,28 @@ Template:
 
 ---
 
+## 2026-12-09 · F-018 · Symbols module, broker names and admin page
+- Status: DONE
+- What changed: shared `symbolCreateSchema`, `symbolUpdateSchema`,
+  `symbolMapUpsertSchema` (lot comparison in integer hundredths, no floats),
+  `ASSET_CLASSES`, `SymbolDto`/`SymbolMapDto`/`SymbolWithMapsDto`. API
+  `symbols` module: public active list, admin list with maps, create, edit
+  (name fixed), hide, broker maps (upsert per server, remove scoped to the
+  symbol), `SymbolsService.specFor` for trading. Web: `SymbolsApi`,
+  `/admin/symbols` (table, add/edit form, broker-name editor, hide/show),
+  `RequireAuth role="ADMIN"`, Admin link in the header for admins.
+- Tests: 5 API tests with MySQL (create/unique/validation, admin-only,
+  edit + hide, map upsert/replace/validation/scoped delete, specFor with
+  and without a map); 2 Playwright tests (admin adds symbol + broker name +
+  hides it; customers blocked); form helper unit test.
+- Decisions: symbols are hidden, never deleted (signals/trades refer to
+  them). Unmapped brokers get the platform name and 0.01 lot rules.
+- Follow-ups / open questions: owner to confirm the launch symbol list
+  (SPEC §7 Q6); F-034 can fill maps automatically from MetaApi symbol specs.
+  The new E2E caught a crash in the edit form (number defaults passed to a
+  string-only `setValueAs`); fixed with `@/lib/forms` helpers.
+- PR / commit: F-018 PR
+
 ## 2026-12-09 · F-017 · Broker gateway (MetaApi)
 - Status: DONE
 - What changed: `@app/broker-gateway`: `IBrokerGateway` + types (decimal-string

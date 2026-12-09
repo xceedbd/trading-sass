@@ -133,7 +133,7 @@ export class SignalService extends BaseService {
 | `subscriptions` | `SubscriptionService`, `EntitlementService` | active? which symbols? trial? |
 | `billing` | `BillingService` (API) over the shared `@app/billing` package: `InvoiceIssuer`, `PaymentProcessor`, `SubscriptionSweeper`, `SubscriptionLifecycle` (pure), repositories; `IPaymentGateway` → `NowPaymentsGateway` | `POST /billing/checkout` (re-uses an open invoice), `GET /billing/invoices`, `GET /billing/subscription`, signed IPN at `POST /billing/webhooks/nowpayments` (idempotent via `payment_webhooks`), admin mark-paid. Worker `BillingWorker` (queue `billing`) sweeps ACTIVE→GRACE→EXPIRED and issues renewal invoices. 503 until NOWPayments keys are set |
 | `broker-accounts` | `BrokerAccountService`, `IBrokerGateway` | connect/disconnect, status, balance |
-| `symbols` | `SymbolService`, `SymbolMapService` | master list + per-broker mapping |
+| `symbols` | `SymbolsService`, `SymbolsRepository`, `SymbolMapsRepository`, `SymbolMapper` | `GET /symbols` (active, public); admin `GET /symbols/admin` (with maps), `POST`, `PATCH /:id` (name fixed), `DELETE /:id` (hide), `GET/PUT /:id/maps` (one row per broker server), `DELETE /:id/maps/:mapId`; `specFor(symbolId, brokerServer)` gives the broker symbol + lot rules (platform name and 0.01 lots when unmapped) |
 | `market-data` | `CandleRepository`, `CandleAggregator`, `MarketFeedService` | M1 ingest, resample all TFs |
 | `analysis` | `AnalysisOrchestrator` (calls `packages/analysis-engine`) | runs on candle-close events |
 | `signals` | `SignalService`, `SignalExplainer` (`ILlmClient` → `ClaudeClient`) | stores signals + AI text |
@@ -206,7 +206,10 @@ class composed from detectors + `StyleConfig`. Rules are in
   `<RequireAuth>` (redirects to `/login?next=…`, same-site paths only).
 - **Routes so far:** `/login`, `/register`, `/verify-email`,
   `/forgot-password`, `/reset-password`, `/pricing`, `/checkout/[code]`,
-  `/billing`, `/billing/invoices/[id]` (polls every 10 s until paid).
+  `/billing`, `/billing/invoices/[id]` (polls every 10 s until paid),
+  `/admin/symbols` (`<RequireAuth role="ADMIN">`).
+- Form `setValueAs` helpers live in `@/lib/forms` (`optionalNumber`,
+  `optionalText`); they also receive default values, which may be numbers.
 - **Shared UI:** `packages/ui` (`@app/ui`): `Button`, `TextField`,
   `CheckboxField`, `SelectField`, `Card`, `Alert`, `Badge`, `Spinner`, `cx`.
   Tailwind scans it via `@source` in `globals.css`.
