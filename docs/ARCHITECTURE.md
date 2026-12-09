@@ -219,6 +219,11 @@ class composed from detectors + `StyleConfig`. Rules are in
   returns pools (swing, equal, trendline) with how each ended (swept or
   taken), the sweeps list (input to `ZoneDetector`), and the buy-side /
   sell-side map.
+- Ranges: `RangeDetector` (significant ranges with deviations and
+  breakouts; also the `ranges` input of `ZoneDetector`),
+  `DealingRange.current` + `PremiumDiscount` (premium/discount of the
+  current leg or range), `BollingerRangeDetector` (squeeze regime and
+  re-entry signals, a confluence only).
 - No repainting: a detector run on the first k bars returns exactly what the
   full run reports before bar k (prefix tests enforce this).
 
