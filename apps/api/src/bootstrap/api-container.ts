@@ -17,6 +17,7 @@ import {
   type Logger,
 } from '@app/core';
 import type { PrismaClient } from '@app/database';
+import { MetaApiGateway, type IBrokerGateway } from '@app/broker-gateway';
 import { TelegramChannel } from '@app/notifications';
 import { NowPaymentsGateway } from '@app/payment-gateway';
 import type { Redis } from 'ioredis';
@@ -40,6 +41,10 @@ export interface ApiContainerDeps {
   jobQueue?: IJobQueue;
   /** Test seam for the Telegram Bot API (used when TELEGRAM_BOT_TOKEN is set). */
   telegramFetch?: typeof fetch;
+  /** Defaults to MetaApi when METAAPI_TOKEN is set; `null` turns broker connections off. */
+  brokerGateway?: IBrokerGateway | null;
+  /** Pause between provisioning retries (tests pass a no-op). */
+  wait?: (ms: number) => Promise<void>;
   /** Overrides the default database/redis checks (tests). */
   healthChecks?: IHealthCheck[];
 }
@@ -81,6 +86,17 @@ export class ApiContainer {
               botToken,
               ...(deps.telegramFetch === undefined ? {} : { fetchFn: deps.telegramFetch }),
             }),
+    });
+
+    const metaApiToken = config.get('METAAPI_TOKEN');
+    container.registerInstance(API_TOKENS.Broker, {
+      gateway:
+        deps.brokerGateway !== undefined
+          ? deps.brokerGateway
+          : metaApiToken === undefined
+            ? null
+            : new MetaApiGateway(logger, { token: metaApiToken }),
+      wait: deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
     });
 
     const checks = deps.healthChecks ?? ApiContainer.defaultChecks(deps);

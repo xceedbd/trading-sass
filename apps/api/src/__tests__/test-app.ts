@@ -7,7 +7,9 @@ import {
   type IJobQueue,
   type IMailer,
   type IPaymentGateway,
+  type Logger,
 } from '@app/core';
+import type { IBrokerGateway } from '@app/broker-gateway';
 import { DatabaseClient, type PrismaClient } from '@app/database';
 import type { Express } from 'express';
 import type { Redis } from 'ioredis';
@@ -51,6 +53,9 @@ export interface TestAppOptions {
   /** Defaults to a fresh RecordingJobQueue. */
   jobQueue?: IJobQueue;
   telegramFetch?: typeof fetch;
+  brokerGateway?: IBrokerGateway | null;
+  /** Logger for tests that inspect log output (default: silent). */
+  logger?: Logger;
 }
 
 /** Placeholder client: connects lazily, so tests that never query never need MySQL. */
@@ -61,7 +66,7 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
   idlePrisma ??= DatabaseClient.create({ url: TEST_ENV.DATABASE_URL });
   const container = ApiContainer.create({
     config,
-    logger: LoggerFactory.silent(),
+    logger: options.logger ?? LoggerFactory.silent(),
     clock: options.clock ?? new FixedClock('2026-12-09T12:00:00Z'),
     healthChecks: options.checks ?? [new FakeCheck('database'), new FakeCheck('redis')],
     prisma: options.prisma ?? idlePrisma,
@@ -70,6 +75,8 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
     jobQueue: options.jobQueue ?? new RecordingJobQueue(),
     ...(options.paymentGateway === undefined ? {} : { paymentGateway: options.paymentGateway }),
     ...(options.telegramFetch === undefined ? {} : { telegramFetch: options.telegramFetch }),
+    brokerGateway: options.brokerGateway ?? null,
+    wait: () => Promise.resolve(),
   });
   return AppFactory.create(container, createModules());
 }

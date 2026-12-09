@@ -50,6 +50,9 @@ importers:
       '@app/billing':
         specifier: workspace:*
         version: link:../../packages/billing
+      '@app/broker-gateway':
+        specifier: workspace:*
+        version: link:../../packages/broker-gateway
       '@app/core':
         specifier: workspace:*
         version: link:../../packages/core

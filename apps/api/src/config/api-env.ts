@@ -50,6 +50,8 @@ export const apiEnvSchema = baseEnvSchema.extend({
     .default('true')
     .transform((v) => v === 'true'),
   // --- Alerts (F-031). Telegram linking needs all three; push needs the public key. ---
+  /** MetaApi.cloud token for customers' broker accounts (F-034); connecting is off without it. */
+  METAAPI_TOKEN: z.string().min(1).optional(),
   TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
   /** Bot username without @, for t.me deep links. */
   TELEGRAM_BOT_USERNAME: z

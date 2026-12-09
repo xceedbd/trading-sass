@@ -5,4 +5,6 @@ export const API_TOKENS = {
   HealthChecks: Symbol.for('api.HealthChecks'),
   /** `{ channel: TelegramChannel | null }` (boxed: tsyringe can't hold null). */
   Telegram: Symbol.for('api.Telegram'),
+  /** `BrokerBox`: `{ gateway: IBrokerGateway | null, wait }` (F-034). */
+  Broker: Symbol.for('api.Broker'),
 } as const;

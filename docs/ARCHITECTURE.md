@@ -230,6 +230,23 @@ or AI vendor = **one new class**, no changes to services.
   Every API instance subscribes, so it scales without a Socket.IO adapter.
   Event names live in `LIVE_EVENTS` (`@app/shared`).
 
+### Broker accounts (API `broker-accounts` module, F-034)
+
+- Connect: plan check (`maxBrokerAccounts`, entitled subscription) → row
+  PENDING (no password column) → `IBrokerGateway.provisionAccount` with
+  request id `<rowId>.<createdAt ms>` (up to 3 tries in the request while
+  MetaApi detects the broker; then 202 and the user submits again, which
+  resumes the same request) → `deployAccount` → DEPLOYING. Wrong
+  login/server soft-deletes the attempt. A removed login is reopened with a
+  new `createdAt`, so MetaApi gets a new request id.
+- Refresh: provider state → PENDING/DEPLOYING/CONNECTED/DISCONNECTED/ERROR;
+  once connected, balance/equity/currency/leverage, demo flag and access
+  type (`tradeAllowed` false ⇒ READONLY ⇒ auto-trade off).
+- Remove: provider DELETE (404 tolerated), then REMOVED + `deletedAt`;
+  trades keep their account row.
+- Gateway is boxed at `API_TOKENS.Broker` (`null` without METAAPI_TOKEN ⇒
+  503); tests pass `brokerGateway` to `buildTestApp`.
+
 ### Signal pages (API `signals` module, web `/signals`, F-033)
 
 - `SignalsService.scope(caller)`: admins see all signals; customers see the

@@ -2,6 +2,7 @@ import type { BaseModule } from '@app/core';
 import { AuthModule } from './auth/index.js';
 import { BacktestsModule } from './backtests/index.js';
 import { BillingModule } from './billing/index.js';
+import { BrokerAccountsModule } from './broker-accounts/index.js';
 import { ConsentsModule } from './consents/index.js';
 import { HealthModule } from './health/index.js';
 import { NotificationsModule } from './notifications/index.js';
@@ -21,6 +22,7 @@ export const createModules = (): BaseModule[] => [
   new BillingModule(),
   new SymbolsModule(),
   new UserSymbolsModule(),
+  new BrokerAccountsModule(),
   new SignalsModule(),
   new NotificationsModule(),
   new BacktestsModule(),
