@@ -17,6 +17,35 @@ Template:
 
 ---
 
+## 2026-12-09 · F-029 · AI signal explanations (grounded)
+- Status: DONE
+- What changed: core `ILlmClient` / `LlmError` (kind + retryable),
+  `QUEUE_NAMES.EXPLANATION`, `EXPLAIN_SIGNAL_JOB` / `explainJobId`; new pkg
+  `@app/llm`: `ClaudeClient` (official `@anthropic-ai/sdk`, default model
+  `claude-opus-5-5`, server-side refusal fallbacks `fallbacks: "default"`,
+  stop-reason checks, SDK errors → `LlmError`), `PriceGuard`,
+  `SignalExplainer`; worker `jobs/explanation` (`ExplanationRepository`,
+  `ExplanationService`, `ExplanationWorker`, `ExplanationScheduler`);
+  `AnalysisService` takes `{ listener }` and calls it for each new signal.
+  Env: `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`.
+- Tests: llm 19 (client request shape, refusal/max_tokens/empty, error
+  mapping; guard spellings, timeframe labels, strays; explainer retry and
+  never-ungrounded); worker: service outcomes with fakes, job validation and
+  registration, enqueue failure is swallowed, MySQL: explained once, re-run
+  skipped, analysis enqueues exactly one `explain:<id>` job per new signal.
+- Decisions: the model only explains; every number in its text must appear
+  in the signal JSON (or be a rule number 1, 2, 3, 50, 100), else one retry
+  that names the stray numbers, then no explanation (signal still
+  published). Short timeframe digits (`H4`, `M15`) are labels, not numbers.
+  Rate limits/outages are retried by the queue; refusals, bad key and
+  ungrounded text are final. Generated once: the write only fills an empty
+  column. Enqueue errors are logged, not thrown (a retried candle job would
+  not re-create the signal).
+- Follow-ups: owner to provide ANTHROPIC_API_KEY (and optionally choose a
+  cheaper model); a live smoke test once the key is set; F-032 dispatch can
+  wait for or skip the explanation.
+- PR / commit: F-029 PR
+
 ## 2026-12-09 · F-028 · AnalysisWorker, signal persistence and lifecycle
 - Status: DONE
 - What changed: engine `SignalLifecycle` (pure lifecycle state machine +

@@ -25,6 +25,16 @@ export interface IAnalysisStore {
   createSignal(signal: NewSignal): Promise<Signal | null>;
 }
 
+/** Told about every newly stored signal (F-029: queue its AI explanation). */
+export interface ISignalListener {
+  signalCreated(signalId: string): Promise<void>;
+}
+
+export interface AnalysisServiceOptions {
+  lookbackBars?: number;
+  listener?: ISignalListener;
+}
+
 export interface CandleClosed {
   symbolId: string;
   timeframe: Timeframe;
@@ -66,13 +76,19 @@ export const decisionTimeframe = (style: TradingStyle): Timeframe => {
  * event never creates a second one).
  */
 export class AnalysisService {
+  private readonly lookbackBars: number;
+  private readonly listener: ISignalListener | null;
+
   constructor(
     private readonly logger: Logger,
     private readonly store: IAnalysisStore,
     private readonly candles: ICandleSource,
     private readonly tracker: SignalTracker,
-    private readonly lookbackBars = DEFAULT_LOOKBACK_BARS,
-  ) {}
+    options: AnalysisServiceOptions = {},
+  ) {
+    this.lookbackBars = options.lookbackBars ?? DEFAULT_LOOKBACK_BARS;
+    this.listener = options.listener ?? null;
+  }
 
   async onCandleClosed(event: CandleClosed): Promise<AnalysisResult> {
     const symbol = await this.store.findSymbol(event.symbolId);
@@ -132,6 +148,7 @@ export class AnalysisService {
         { signalId: stored.id, symbol: symbol.name, style, direction: stored.direction },
         'signal created',
       );
+      await this.listener?.signalCreated(stored.id);
     }
     return { ...base, signalId: stored?.id ?? null, duplicate: stored === null };
   }

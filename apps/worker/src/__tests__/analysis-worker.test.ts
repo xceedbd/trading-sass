@@ -1,4 +1,4 @@
-import { FixedClock, LoggerFactory, QUEUE_NAMES } from '@app/core';
+import { FixedClock, LoggerFactory, QUEUE_NAMES, RecordingJobQueue } from '@app/core';
 import { DatabaseClient, type PrismaClient } from '@app/database';
 import { CandleRepository } from '@app/market-data';
 import { randomUUID } from 'node:crypto';
@@ -7,6 +7,7 @@ import { AnalysisRepository } from '../jobs/analysis/analysis.repository.js';
 import { AnalysisService, decisionTimeframe } from '../jobs/analysis/analysis.service.js';
 import { AnalysisWorker } from '../jobs/analysis/analysis.worker.js';
 import { SignalTracker } from '../jobs/analysis/signal-tracker.js';
+import { ExplanationScheduler } from '../jobs/explanation/explanation.worker.js';
 import { createWorkers } from '../jobs/index.js';
 import {
   D1_CANDLES,
@@ -98,6 +99,7 @@ const dbUrl = process.env['TEST_DATABASE_URL'];
 describe.runIf(Boolean(dbUrl))('analysis with MySQL', () => {
   let prisma: PrismaClient;
   let service: AnalysisService;
+  const jobs = new RecordingJobQueue();
   let symbolId: string;
   let configId: string;
 
@@ -164,6 +166,7 @@ describe.runIf(Boolean(dbUrl))('analysis with MySQL', () => {
       repo,
       new CandleRepository(prisma),
       new SignalTracker(logger, repo),
+      { listener: new ExplanationScheduler(logger, jobs) },
     );
   });
 
@@ -206,6 +209,15 @@ describe.runIf(Boolean(dbUrl))('analysis with MySQL', () => {
     expect(signal?.analysisSnapshot).toMatchObject({
       scenario: { poiTimeframe: 'D1', entryTimeframe: 'M15', target: { price: '117.0' } },
     });
+    // One explanation job for the new signal (F-029), none for the repeated event.
+    expect(jobs.jobs).toEqual([
+      {
+        queue: QUEUE_NAMES.EXPLANATION,
+        name: 'explain',
+        data: { signalId: signal?.id },
+        jobId: `explain:${signal?.id ?? ''}`,
+      },
+    ]);
   });
 
   it('the dedupe key blocks the same setup even when the open-signal check is bypassed', async () => {
