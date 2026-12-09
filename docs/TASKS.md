@@ -17,6 +17,28 @@ Template:
 
 ---
 
+## 2026-12-09 · F-007 · Worker skeleton (`apps/worker`)
+- Status: DONE
+- What changed: core gained `QUEUE_NAMES` (system, market-data, analysis,
+  signal-dispatch, execution, trade-management, notifications, billing),
+  `QueueProducer` (default retry options, `toJobId` making ids BullMQ-safe,
+  idempotent enqueue by `jobId`, `schedule` via job schedulers),
+  `WorkerRegistry` + `IManagedWorker` (start enabled queues, reject
+  duplicates/unknown, graceful stop). `apps/worker`: zod env
+  (`REDIS_URL`, `WORKER_QUEUES`, `HEARTBEAT_INTERVAL_MS`), `createWorkers`
+  list, `HeartbeatWorker` sample job (records `worker:heartbeat` in Redis
+  with TTL, reports queue lag), `main.ts` with heartbeat scheduler and
+  SIGTERM/SIGINT shutdown.
+- Tests: core +5 (job ids, registry), worker 4 unit + 2 real-Redis
+  integration (sample job processed end to end; duplicate `jobId` deduped).
+  Ran the built worker: heartbeat processed every second and written to
+  Redis; clean shutdown. Full suite with integration env: all green.
+- Decisions: **fixed a hidden gap** — Turbo strips undeclared env vars, so
+  DB/Redis integration tests were silently skipped under `pnpm test`;
+  `TEST_DATABASE_URL`/`TEST_REDIS_URL` are now declared on the `test` task.
+- Follow-ups / open questions: none. Next: F-008 web skeleton.
+- PR / commit: F-007 PR
+
 ## 2026-12-09 · F-006 · API skeleton (`apps/api`)
 - Status: DONE
 - What changed: `@app/api` Express 5 app. `AppFactory` (request id,
