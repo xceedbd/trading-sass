@@ -17,6 +17,32 @@ Template:
 
 ---
 
+## 2026-12-09 · F-022 · Engine: liquidity pools and sweeps
+- Status: DONE (curved liquidity + inducement moved to F-022b, NEEDS_OWNER)
+- What changed: `packages/analysis-engine/src/liquidity`: `PoolTracker`
+  (sweep = wick ≥ 0.1 ATR beyond + close back; taken = close beyond; lines
+  compared exactly by integer cross-multiplication), `EqualLevelsFinder`
+  (EQH/EQL within max(0.1 ATR, N points), unswept between), `TrendlineFinder`
+  (≥ 3 rising lows / falling highs within 0.15 ATR, no close through),
+  `LiquidityDetector` (swing, equal and trendline pools, sweeps list for
+  `ZoneDetector`, buy-side/sell-side map weighted by touches × TF weight);
+  `LiquidityConfig`.
+- Tests: 17 new engine tests (83 total): EQH/EQL + mirror, tolerance modes,
+  no pairing after a run above, sweep vs taken vs small poke, sell-side
+  sweeps, rising/falling trendlines, min touches, deviation limit, line
+  taken, flat lows excluded, liquidity map, and a prefix no-repaint test.
+- Decisions: pool ids and levels are fixed by the swings that create them
+  (pair for equal levels, first `trendlineMinTouches` swings for lines);
+  later touches only raise `touches`, so nothing repaints. A swing that is
+  part of an equal-level group appears in the map through the group.
+- Follow-ups / open questions (owner, F-022b):
+  1. Curved liquidity: is "≥ 3 swings fitting a parabola with R² ≥ 0.9"
+     right, or how do you identify it on a chart?
+  2. Inducement: is it "the first internal swing low (for longs) between
+     price and the POI, which must be swept before entry"? Same for shorts
+     with internal swing highs?
+- PR / commit: F-022 PR
+
 ## 2026-12-09 · F-021 · Engine: supply & demand zones
 - Status: DONE
 - What changed: `packages/analysis-engine/src/zones`: `FvgDetector`,

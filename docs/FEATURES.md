@@ -49,7 +49,8 @@ Rules:
 | F-019 | Market data: backfill history, live M1 ingest from Exness feed account, `CandleAggregator` resampling to all TFs, `candle.closed` events | F-017, F-018, F-007 | TODO | Resampling unit tests (M1→M2…MN1) match broker candles | |
 | F-020 | Engine: SwingDetector + StructureAnalyzer (BOS, CHoCH, protected/targeted, internal vs external, staircase, bias vote) | F-005 | DONE | Fixture tests per rule in DETECTION_RULES §1–2 | Integer-point prices, no-repaint prefix tests; Day/Scalp bias weights proposed, owner to confirm |
 | F-021 | Engine: ZoneDetector (pivot single/multi, range, internal range, FVG, decisional/extreme, breaker/flip, validity, score) | F-020 | DONE | Fixture tests §3, §9 | Ranges/sweeps are optional inputs until F-022/F-023 |
-| F-022 | Engine: LiquidityDetector (EQH/EQL, trendline, sweep/purge) | F-020 | TODO | Fixture tests §4–5 | Curved liquidity & inducement: NEEDS_OWNER definition |
+| F-022 | Engine: LiquidityDetector (EQH/EQL, trendline, sweep/purge) | F-020 | DONE | Fixture tests §4–5 | Swing/equal/trendline pools, sweep vs taken, liquidity map; curved liquidity & inducement split to F-022b |
+| F-022b | Engine: curved liquidity + inducement | F-022 | NEEDS_OWNER | Fixture tests §4–5 | Needs owner definitions (DETECTION_RULES §4–5 proposals; SPEC §7) |
 | F-023 | Engine: RangeDetector (significant range, premium/discount, deviation) + BollingerRangeDetector | F-020 | TODO | Fixture tests §6–7 | |
 | F-024 | Engine: OrderFlowStateMachine (RIMC, fractal, internal) | F-021, F-023 | TODO | Fixture tests §8 | Countertrend: NEEDS_OWNER |
 | F-025 | Engine: WyckoffDetector (accumulation/distribution approximation) | F-023 | TODO | Fixture tests §10 | NEEDS_OWNER definitions |

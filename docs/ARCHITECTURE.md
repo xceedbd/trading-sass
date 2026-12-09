@@ -201,6 +201,10 @@ class composed from detectors + `StyleConfig`. Rules are in
   zones with status, role (extreme/decisional) and score; `PoiSelector`
   picks the POI for a bias. Every zone has a deterministic id and a
   `createdAt` bar.
+- Liquidity: `LiquidityDetector` takes the series, ATR and swings and
+  returns pools (swing, equal, trendline) with how each ended (swept or
+  taken), the sweeps list (input to `ZoneDetector`), and the buy-side /
+  sell-side map.
 - No repainting: a detector run on the first k bars returns exactly what the
   full run reports before bar k (prefix tests enforce this).
 
