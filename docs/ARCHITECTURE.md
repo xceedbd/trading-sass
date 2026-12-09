@@ -506,6 +506,25 @@ leaves the trade FAILED and is never resent. Manual trades
 Subscribes to position price updates; at 1:2 ⇒ partial close 50% + SL to
 entry; respects lot step rules (see DETECTION_RULES.md §12).
 
+As built (F-038): a scheduled sweep (`trade-management` queue, every
+`TRADE_SYNC_INTERVAL_MS`) instead of a price stream. Per account with live
+trades it reads positions and pending orders once, then per trade:
+PENDING → OPEN when the position appears (`ORDER_FILLED`); pending AUTO
+orders whose signal is over are cancelled (manual ones stay); a vanished
+order is CANCELLED, or CLOSED if its deals show it filled and closed;
+QUEUED/FAILED rows without an order id (1 min to 24 h old) are adopted when
+the broker shows our clientId. Open positions go through
+`TradeManagementPolicy` (`@app/trading`, pure): TP1 at entry ± 2R from
+`initialStopLoss`; once reached (`tp1HitAt`, sticky) close 50% (rounded down
+to the lot step, skipped below 2 × min lot) and move the SL to entry +
+spread on the tick grid (`breakevenAt`). The partial close is claimed with a
+compare-and-set (OPEN → PARTIALLY_CLOSED) before it is sent, so overlapping
+sweeps never close twice; a refused close releases the claim, an unclear one
+keeps it. A position gone from the terminal is CLOSED from its deals
+(`CLOSED_TP/SL/MANUAL` from the deal reason, else by price within 0.1R), and
+only that run records the net result in `DailyLossGuard` and sends
+TRADE_CLOSED (+ RISK_HALT when it crossed the limit).
+
 **E. Billing**
 Pick plan → `BillingService.createInvoice` → NOWPayments invoice URL →
 customer pays USDT → IPN webhook (signature verified, idempotent) → invoice

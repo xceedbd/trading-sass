@@ -643,8 +643,11 @@ model Trade {
   remainingLot     Decimal     @db.Decimal(10, 2)
   requestedEntry   Decimal     @db.Decimal(18, 6)
   filledPrice      Decimal?    @db.Decimal(18, 6)
-  stopLoss         Decimal     @db.Decimal(18, 6)
+  stopLoss         Decimal     @db.Decimal(18, 6) // current SL (moves to break-even)
+  initialStopLoss  Decimal?    @db.Decimal(18, 6) // SL at placement: defines 1R for the 1:2 rule
   takeProfit       Decimal     @db.Decimal(18, 6)
+  tp1HitAt         DateTime? // price first reached 1:2 (F-038)
+  breakevenAt      DateTime? // SL moved to break-even (F-038)
   riskPercent      Decimal?    @db.Decimal(5, 2)
   riskAmount       Decimal?    @db.Decimal(18, 2)
   status           TradeStatus @default(QUEUED)

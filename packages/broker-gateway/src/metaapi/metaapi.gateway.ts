@@ -7,6 +7,9 @@ import type {
   BrokerAccountStatus,
   BrokerCandle,
   BrokerConnectionStatus,
+  BrokerDeal,
+  BrokerPendingOrder,
+  BrokerPosition,
   BrokerPrice,
   BrokerSymbolSpec,
   CandleQuery,
@@ -15,11 +18,14 @@ import type {
   PlaceOrderResult,
   ProvisionAccountRequest,
   ProvisionResult,
+  TradeActionResult,
 } from '../broker-gateway.js';
-import { BrokerNotReadyError, BrokerSymbolNotFoundError } from '../broker.errors.js';
+import { BrokerSymbolNotFoundError } from '../broker.errors.js';
 import { MetaApiHttpClient, type MetaApiClientOptions } from './metaapi-http.client.js';
 import { METAAPI_TIMEFRAMES } from './metaapi-timeframes.js';
 import { MetaApiOrders } from './metaapi-orders.js';
+import { accountPath, MetaApiRegions } from './metaapi-regions.js';
+import { MetaApiTerminal } from './metaapi-terminal.js';
 import {
   accountInformationSchema,
   accountSchema,
@@ -52,7 +58,6 @@ const CONNECTION_STATUSES: ReadonlySet<string> = new Set<BrokerConnectionStatus>
   'DISCONNECTED',
   'DISCONNECTED_FROM_BROKER',
 ]);
-const REGION = /^[a-z0-9-]{2,32}$/;
 const MAX_CANDLES = 1000;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
@@ -65,11 +70,8 @@ export class MetaApiGateway implements IBrokerGateway {
   readonly provider = 'METAAPI' as const;
   private readonly domain: string;
   private readonly provisioning: MetaApiHttpClient;
-  private readonly regionClients = new Map<
-    string,
-    { client: MetaApiHttpClient; market: MetaApiHttpClient }
-  >();
-  private readonly accountRegions = new Map<string, string>();
+  private readonly regions: MetaApiRegions;
+  private readonly terminal: MetaApiTerminal;
 
   constructor(
     private readonly logger: Logger,
@@ -84,6 +86,10 @@ export class MetaApiGateway implements IBrokerGateway {
       config.token,
       options,
     );
+    this.regions = new MetaApiRegions(logger, this.domain, config.token, options, (id) =>
+      this.getAccountStatus(id),
+    );
+    this.terminal = new MetaApiTerminal(logger, this.regions);
   }
 
   /**
@@ -138,7 +144,7 @@ export class MetaApiGateway implements IBrokerGateway {
 
   async removeAccount(providerAccountId: string): Promise<void> {
     await this.provisioning.call('DELETE', MetaApiGateway.accountPath(providerAccountId));
-    this.accountRegions.delete(providerAccountId);
+    this.regions.forget(providerAccountId);
   }
 
   async getAccountStatus(providerAccountId: string): Promise<BrokerAccountStatus> {
@@ -162,7 +168,7 @@ export class MetaApiGateway implements IBrokerGateway {
   }
 
   async getAccountInfo(providerAccountId: string): Promise<BrokerAccountInfo> {
-    const { client } = await this.clientsFor(providerAccountId);
+    const { client } = await this.regions.for(providerAccountId);
     const info = await client.call(
       'GET',
       `${MetaApiGateway.accountPath(providerAccountId)}/account-information`,
@@ -188,7 +194,7 @@ export class MetaApiGateway implements IBrokerGateway {
     timeframe: Timeframe,
     query: CandleQuery = {},
   ): Promise<BrokerCandle[]> {
-    const { market } = await this.clientsFor(providerAccountId);
+    const { market } = await this.regions.for(providerAccountId);
     const path =
       `${MetaApiGateway.accountPath(providerAccountId)}/historical-market-data/symbols/` +
       `${encodeURIComponent(symbol)}/timeframes/${METAAPI_TIMEFRAMES[timeframe]}/candles`;
@@ -215,7 +221,7 @@ export class MetaApiGateway implements IBrokerGateway {
   }
 
   async getPrice(providerAccountId: string, symbol: string): Promise<BrokerPrice> {
-    const { client } = await this.clientsFor(providerAccountId);
+    const { client } = await this.regions.for(providerAccountId);
     const price = await client.call(
       'GET',
       `${MetaApiGateway.accountPath(providerAccountId)}/symbols/${encodeURIComponent(symbol)}/current-price`,
@@ -225,7 +231,7 @@ export class MetaApiGateway implements IBrokerGateway {
   }
 
   async getSymbolSpec(providerAccountId: string, symbol: string): Promise<BrokerSymbolSpec> {
-    const { client } = await this.clientsFor(providerAccountId);
+    const { client } = await this.regions.for(providerAccountId);
     try {
       const spec = await client.call(
         'GET',
@@ -253,7 +259,7 @@ export class MetaApiGateway implements IBrokerGateway {
   /** POST /trade, never retried here (see `MetaApiOrders` for the body and retcodes). */
   async placeOrder(providerAccountId: string, order: PlaceOrderRequest): Promise<PlaceOrderResult> {
     const body = MetaApiOrders.body(order);
-    const { client } = await this.clientsFor(providerAccountId);
+    const { client } = await this.regions.for(providerAccountId);
     const res = await client.call(
       'POST',
       `${MetaApiGateway.accountPath(providerAccountId)}/trade`,
@@ -272,42 +278,38 @@ export class MetaApiGateway implements IBrokerGateway {
     return MetaApiOrders.result(res);
   }
 
-  /** Region hosts for an account; the region comes from the provisioning API once. */
-  private async clientsFor(providerAccountId: string) {
-    let region = this.accountRegions.get(providerAccountId);
-    if (region === undefined) {
-      const status = await this.getAccountStatus(providerAccountId);
-      if (status.state !== 'DEPLOYED') throw new BrokerNotReadyError();
-      region = status.region;
-      if (!REGION.test(region))
-        throw new BrokerNotReadyError(`Unsupported MetaApi region ${region}`);
-      this.accountRegions.set(providerAccountId, region);
-    }
-    let clients = this.regionClients.get(region);
-    if (clients === undefined) {
-      clients = {
-        client: new MetaApiHttpClient(
-          this.logger,
-          'MetaApi',
-          `https://mt-client-api-v1.${region}.${this.domain}`,
-          this.config.token,
-          this.options,
-        ),
-        market: new MetaApiHttpClient(
-          this.logger,
-          'MetaApi',
-          `https://mt-market-data-client-api-v1.${region}.${this.domain}`,
-          this.config.token,
-          this.options,
-        ),
-      };
-      this.regionClients.set(region, clients);
-    }
-    return clients;
+  getPositions(providerAccountId: string): Promise<BrokerPosition[]> {
+    return this.terminal.positions(providerAccountId);
+  }
+
+  getOrders(providerAccountId: string): Promise<BrokerPendingOrder[]> {
+    return this.terminal.orders(providerAccountId);
+  }
+
+  getDealsByPosition(providerAccountId: string, positionId: string): Promise<BrokerDeal[]> {
+    return this.terminal.dealsByPosition(providerAccountId, positionId);
+  }
+
+  modifyPosition(
+    providerAccountId: string,
+    change: { positionId: string; stopLoss: string; takeProfit: string | null },
+  ): Promise<TradeActionResult> {
+    return this.terminal.modifyPosition(providerAccountId, change);
+  }
+
+  closePositionPartially(
+    providerAccountId: string,
+    close: { positionId: string; volume: string },
+  ): Promise<TradeActionResult> {
+    return this.terminal.closePartially(providerAccountId, close);
+  }
+
+  cancelOrder(providerAccountId: string, orderId: string): Promise<TradeActionResult> {
+    return this.terminal.cancelOrder(providerAccountId, orderId);
   }
 
   private static accountPath(providerAccountId: string): string {
-    return `/users/current/accounts/${encodeURIComponent(providerAccountId)}`;
+    return accountPath(providerAccountId);
   }
 
   /** MetaApi wants a 32-character id; the same requestId always gives the same one. */

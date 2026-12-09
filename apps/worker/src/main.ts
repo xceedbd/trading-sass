@@ -30,6 +30,8 @@ import { createWorkers } from './jobs/index.js';
 import { MarketDataWiring, QueueBackfillScheduler } from './jobs/market-data/market-data-wiring.js';
 import { MARKET_POLL_JOB } from './jobs/market-data/market-data.worker.js';
 import { HEARTBEAT_JOB } from './jobs/system/heartbeat.worker.js';
+import { TradeManagementWiring } from './jobs/trade-management/trade-management-wiring.js';
+import { TRADE_SYNC_JOB } from './jobs/trade-management/trade-management.worker.js';
 
 /** Worker process entry: start enabled workers, schedule the heartbeat, stop gracefully. */
 async function main(): Promise<void> {
@@ -117,6 +119,10 @@ async function main(): Promise<void> {
   if (execution === undefined) {
     logger.warn('DATABASE_URL or METAAPI_TOKEN not set: auto trading (execution queue) disabled');
   }
+  const tradeManagement =
+    prisma === null || brokerGateway === null
+      ? undefined
+      : TradeManagementWiring.manager(config, logger, clock, prisma, jobQueue, brokerGateway);
   const dispatch =
     prisma === null
       ? undefined
@@ -143,6 +149,7 @@ async function main(): Promise<void> {
         : { notifications: NotificationWiring.sender(config, logger, clock, prisma) }),
       ...(dispatch === undefined ? {} : { dispatch }),
       ...(execution === undefined ? {} : { execution }),
+      ...(tradeManagement === undefined ? {} : { tradeManagement }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),
@@ -176,13 +183,28 @@ async function main(): Promise<void> {
     );
   }
 
+  const tradeQueue = new QueueProducer(QUEUE_NAMES.TRADE_MANAGEMENT, connection);
+  if (started.includes(QUEUE_NAMES.TRADE_MANAGEMENT)) {
+    await tradeQueue.schedule(
+      'trade-sync',
+      { every: config.get('TRADE_SYNC_INTERVAL_MS') },
+      { name: TRADE_SYNC_JOB, data: {} },
+    );
+  }
+
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
     setTimeout(() => process.exit(1), 30_000).unref();
     void registry
       .stopAll()
       .then(() =>
-        Promise.all([system.close(), billing.close(), marketDataQueue.close(), jobQueue.close()]),
+        Promise.all([
+          system.close(),
+          billing.close(),
+          marketDataQueue.close(),
+          tradeQueue.close(),
+          jobQueue.close(),
+        ]),
       )
       .then(() => prisma?.$disconnect())
       .then(() => connection.quit())

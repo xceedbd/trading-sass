@@ -25,7 +25,9 @@ export class TradeStore {
   }
 
   createQueued(data: Prisma.TradeUncheckedCreateInput): Promise<Trade> {
-    return this.prisma.trade.create({ data: { ...data, status: 'QUEUED' } });
+    return this.prisma.trade.create({
+      data: { initialStopLoss: data.stopLoss, ...data, status: 'QUEUED' },
+    });
   }
 
   markPlaced(id: string, update: PlacedUpdate): Promise<Trade> {

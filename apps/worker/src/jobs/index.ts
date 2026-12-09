@@ -19,6 +19,10 @@ import {
   type IMarketFeed,
 } from './market-data/market-data.worker.js';
 import { HeartbeatWorker } from './system/heartbeat.worker.js';
+import {
+  TradeManagementWorker,
+  type ITradeSweeper,
+} from './trade-management/trade-management.worker.js';
 import { RedisHeartbeatStore } from './system/redis-heartbeat-store.js';
 
 export interface WorkerDeps {
@@ -41,6 +45,8 @@ export interface WorkerDeps {
   dispatch?: ISignalDispatch;
   /** Present when DATABASE_URL and METAAPI_TOKEN are set. */
   execution?: IAutoTrader;
+  /** Present when DATABASE_URL and METAAPI_TOKEN are set. */
+  tradeManagement?: ITradeSweeper;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -69,4 +75,7 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
     : [new NotificationsWorker(deps.logger, deps.notifications)]),
   ...(deps.dispatch === undefined ? [] : [new SignalDispatchWorker(deps.logger, deps.dispatch)]),
   ...(deps.execution === undefined ? [] : [new ExecutionWorker(deps.logger, deps.execution)]),
+  ...(deps.tradeManagement === undefined
+    ? []
+    : [new TradeManagementWorker(deps.logger, deps.tradeManagement)]),
 ];

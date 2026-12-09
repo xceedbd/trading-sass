@@ -88,6 +88,24 @@ class FakeGateway implements IBrokerGateway {
     if (next instanceof Error) throw next;
     return next;
   }
+  getPositions(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  getOrders(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  getDealsByPosition(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  modifyPosition(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  closePositionPartially(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  cancelOrder(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   provisionAccount(): Promise<never> {
     return Promise.reject(new Error('unused'));
   }

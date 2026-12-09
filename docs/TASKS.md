@@ -17,6 +17,35 @@ Template:
 
 ---
 
+## 2026-12-09 · F-038 · TradeManager (50% at 1:2, SL to entry, close sync)
+- Status: DONE (live demo-account run pending owner METAAPI_TOKEN; web pages in F-039)
+- What changed: `IBrokerGateway` `getPositions`, `getOrders`,
+  `getDealsByPosition`, `modifyPosition`, `closePositionPartially` (never
+  retried), `cancelOrder` (MetaApi: `MetaApiTerminal`, region lookup moved
+  to `MetaApiRegions`); `@app/trading` `TradeManagementPolicy`; migration
+  `trade_management` (Trade `initialStopLoss`, `tp1HitAt`, `breakevenAt`;
+  `TradeStore` fills `initialStopLoss`); worker `trade-management` queue
+  (`TradeManager`, `PositionManager`, `TradeCloser`, repository, wiring),
+  env `TRADE_SYNC_INTERVAL_MS`.
+- Tests: gateway 4 (positions/orders, deals, action bodies, refusal + no
+  retry); trading 9 (policy incl. simulated price paths, sell side, small
+  lot, lot step, no SL backwards); worker 10 with MySQL + simulated broker
+  (price path, two sweeps at once = one close, refused close retried, small
+  lot SL only, SL close → daily loss halt + alerts once, wait for exit deal,
+  fill, stale auto order cancelled / manual kept, vanished order, adoption).
+- Decisions: polling sweep (10 s) rather than a price stream for now; the
+  1:2 rule is decided from the broker's live state each sweep (sticky
+  `tp1HitAt`, partial done once the position is smaller than the placed lot);
+  break-even = entry + current spread, rounded away from entry on the tick
+  grid; if price is back through break-even the stop waits for the next
+  sweep (MT would refuse it); the daily loss counts the whole net result
+  (incl. partial and commission) at the final close, for manual trades too;
+  pending AUTO orders are cancelled when their signal is no longer
+  PENDING/TRIGGERED or has expired, manual orders are left to the customer.
+- Follow-ups: stream prices for faster TP1 handling if 10 s proves too slow;
+  F-039 web pages; owner demo run with METAAPI_TOKEN.
+- PR / commit: see PR "F-038: TradeManager"
+
 ## 2026-12-09 · F-037 · Auto-trading (opt-in + ExecutionWorker)
 - Status: DONE (live demo-account run pending owner METAAPI_TOKEN; web toggle in F-039)
 - What changed: `@app/trading` orders code (`TradeStore`, `OrderPlacer`

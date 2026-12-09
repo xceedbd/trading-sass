@@ -37,6 +37,8 @@ export const workerEnvSchema = baseEnvSchema.extend({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Trade manager (F-038): how often broker positions are synced and the 1:2 rule applied. */
+  TRADE_SYNC_INTERVAL_MS: z.coerce.number().int().min(2_000).default(10_000),
   /** Feed broker server time minus UTC in minutes (whole hours); sets D1/W1/MN1 boundaries. */
   FEED_SERVER_OFFSET_MINUTES: z.coerce
     .number()
