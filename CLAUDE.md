@@ -44,7 +44,7 @@ packages/llm            ClaudeClient (ILlmClient is in core), SignalExplainer + 
 packages/notifications  Telegram/WebPush channels (INotificationChannel in core), Notifier, sender, quiet hours
 packages/billing        billing domain shared by api + worker (invoices, IPN, sweeps)
 packages/market-data    candles: backfill, live M1 ingest, resampling, candle.closed events
-packages/trading        risk: PositionSizer, DailyLossGuard, KillSwitch, RiskGate (api + worker)
+packages/trading        risk (PositionSizer, DailyLossGuard, KillSwitch, RiskGate) + orders (TradePlanner, OrderPlacer, TradeStore) for api + worker
 packages/ui             shared React components
 docs/                   spec, architecture, rules, tracker, task log
 ```

@@ -8,6 +8,7 @@ import {
   type ISignalExplanationHandler,
 } from './explanation/explanation.worker.js';
 import { SignalDispatchWorker, type ISignalDispatch } from './dispatch/dispatch.worker.js';
+import { ExecutionWorker, type IAutoTrader } from './execution/execution.worker.js';
 import {
   NotificationsWorker,
   type INotificationDelivery,
@@ -38,6 +39,8 @@ export interface WorkerDeps {
   notifications?: INotificationDelivery;
   /** Present when DATABASE_URL is set. */
   dispatch?: ISignalDispatch;
+  /** Present when DATABASE_URL and METAAPI_TOKEN are set. */
+  execution?: IAutoTrader;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -65,4 +68,5 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
     ? []
     : [new NotificationsWorker(deps.logger, deps.notifications)]),
   ...(deps.dispatch === undefined ? [] : [new SignalDispatchWorker(deps.logger, deps.dispatch)]),
+  ...(deps.execution === undefined ? [] : [new ExecutionWorker(deps.logger, deps.execution)]),
 ];

@@ -72,6 +72,22 @@ export class TwoFactorService extends BaseService {
     await this.check(user, code);
   }
 
+  /**
+   * Re-confirms a signed-in user for a sensitive step (turning on auto
+   * trading): 2FA must be on and the code valid (each code works once).
+   */
+  async confirm(userId: string, code: string): Promise<'OK' | 'NOT_ENABLED' | 'INVALID'> {
+    const user = await this.users.findByIdOrThrow(userId);
+    if (!user.twoFactorEnabled) return 'NOT_ENABLED';
+    try {
+      await this.check(user, code);
+      return 'OK';
+    } catch (error) {
+      if (error instanceof TwoFactorRequiredError) return 'INVALID';
+      throw error;
+    }
+  }
+
   private async check(user: User, code: string): Promise<void> {
     if (user.twoFactorSecret === null) throw new TwoFactorRequiredError('Invalid two-factor code');
     const step = Totp.verify(

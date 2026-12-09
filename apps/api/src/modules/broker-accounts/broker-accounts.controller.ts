@@ -1,12 +1,17 @@
 import { BaseController, injectable, ValidationPipe } from '@app/core';
-import { connectBrokerAccountSchema, idParamSchema } from '@app/shared';
+import { autoTradingUpdateSchema, connectBrokerAccountSchema, idParamSchema } from '@app/shared';
 import type { Request, Response } from 'express';
+import { ClientMetaReader } from '../../http/client-meta.js';
 import { AuthGuard } from '../auth/index.js';
+import { AutoTradingService } from './auto-trading.service.js';
 import { BrokerAccountsService } from './broker-accounts.service.js';
 
 @injectable()
 export class BrokerAccountsController extends BaseController {
-  constructor(private readonly accounts: BrokerAccountsService) {
+  constructor(
+    private readonly accounts: BrokerAccountsService,
+    private readonly autoTrading: AutoTradingService,
+  ) {
     super();
   }
 
@@ -25,6 +30,13 @@ export class BrokerAccountsController extends BaseController {
   readonly refresh = this.handle(async (_req: Request, res: Response) => {
     const { id } = ValidationPipe.get(res, 'params', idParamSchema);
     this.ok(res, await this.accounts.refresh(AuthGuard.context(res).userId, id));
+  });
+
+  readonly setAutoTrading = this.handle(async (req: Request, res: Response) => {
+    const { id } = ValidationPipe.get(res, 'params', idParamSchema);
+    const dto = ValidationPipe.get(res, 'body', autoTradingUpdateSchema);
+    const userId = AuthGuard.context(res).userId;
+    this.ok(res, await this.autoTrading.update(userId, id, dto, ClientMetaReader.from(req)));
   });
 
   readonly remove = this.handle(async (_req: Request, res: Response) => {

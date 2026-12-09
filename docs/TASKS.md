@@ -17,6 +17,34 @@ Template:
 
 ---
 
+## 2026-12-09 · F-037 · Auto-trading (opt-in + ExecutionWorker)
+- Status: DONE (live demo-account run pending owner METAAPI_TOKEN; web toggle in F-039)
+- What changed: `@app/trading` orders code (`TradeStore`, `OrderPlacer`
+  with `OrderUnconfirmedError`, `TradePlanner`) now shared by manual and
+  auto trades; shared `autoTradingUpdateSchema`, `PAST_STOP` lot reason, error
+  codes `TWO_FACTOR_SETUP_REQUIRED` / `INVALID_TWO_FACTOR_CODE`; billing
+  `AUTO_TRADING_STATUSES`; API `TwoFactorService.confirm`,
+  `ConsentsService.acceptAutoTrading`, `AutoTradingService` +
+  `PUT /broker-accounts/:id/auto-trading`; core `executionJobId`; worker
+  `execution` queue (`ExecutionWorker`, `AutoTrader`, `AutoTradeScheduler`,
+  `ExecutionRepository`), `SignalDispatcher` schedules executions, worker env
+  `ALLOW_LIVE_TRADING`. `TradingRepository.openDay` now survives a concurrent
+  first call (Prisma upsert is read-then-insert on MySQL).
+- Tests: API 3 (2FA required + wrong code, consent + audit, plan/account
+  checks); worker 6 (placement, same job twice at once = one order, FAILED
+  never resent, MARKET once entry is reached, skip reasons, scheduler) + 1
+  dispatcher ordering test; trading 1 (concurrent day open).
+- Decisions: auto trading needs TRIAL or ACTIVE (GRACE = signals only, per
+  SPEC); every check runs again when the job runs, not only at dispatch; the
+  trade row with key `auto:<account>:<signal>` is written before the order,
+  so retries and duplicate jobs never double-order; an unclear broker answer
+  is FAILED and left for F-038's position sync rather than resent; lots below
+  the broker minimum are skipped (not rounded up).
+- Follow-ups: F-038 TradeManager (TP1 partial, SL to entry, close sync,
+  `DailyLossGuard.recordClosedTrade` + RISK_HALT alert); F-039 web toggle and
+  pages; demo run with the owner's METAAPI_TOKEN.
+- PR / commit: see PR "F-037: Auto-trading"
+
 ## 2026-12-09 · F-036 · Manual trade from signal (pre-filled, editable)
 - Status: DONE (live demo-account run pending owner METAAPI_TOKEN)
 - What changed: `IBrokerGateway.getSymbolSpec` + `placeOrder` (MetaApi

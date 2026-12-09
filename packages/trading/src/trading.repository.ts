@@ -1,4 +1,5 @@
-import type { DailyRiskState, Prisma, PrismaClient, RiskSettings } from '@app/database';
+import { Prisma } from '@app/database';
+import type { DailyRiskState, PrismaClient, RiskSettings } from '@app/database';
 
 /** Prisma access for the trading risk domain (risk settings, daily state, app settings). */
 export class TradingRepository {
@@ -31,11 +32,20 @@ export class TradingRepository {
     tradingDay: Date,
     startingBalance: string,
   ): Promise<DailyRiskState> {
-    return this.prisma.dailyRiskState.upsert({
-      where: { userId_tradingDay: { userId, tradingDay } },
-      create: { userId, tradingDay, startingBalance },
-      update: {},
-    });
+    const where = { userId_tradingDay: { userId, tradingDay } };
+    try {
+      return await this.prisma.dailyRiskState.upsert({
+        where,
+        create: { userId, tradingDay, startingBalance },
+        update: {},
+      });
+    } catch (error) {
+      // Prisma's upsert reads then inserts, so a concurrent first call can lose the insert race.
+      if (!isUniqueViolation(error)) throw error;
+      const row = await this.prisma.dailyRiskState.findUnique({ where });
+      if (!row) throw error;
+      return row;
+    }
   }
 
   /** Atomic add, so concurrent closes don't lose an amount. */
@@ -66,4 +76,8 @@ export class TradingRepository {
       update: { value, updatedBy: by },
     });
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }

@@ -6,24 +6,15 @@ import type {
   Symbol as SymbolRow,
   SymbolMap,
   Trade,
-  TradeEventType,
 } from '@app/database';
 import { API_TOKENS } from '../../bootstrap/tokens.js';
 
 export type TradeWithSymbol = Trade & { symbol: { name: string } };
 export type SymbolWithMap = SymbolRow & { maps: SymbolMap[] };
 
-export interface PlacedUpdate {
-  status: 'OPEN' | 'PENDING';
-  brokerOrderId: string | null;
-  brokerPositionId: string | null;
-  openedAt: Date | null;
-  events: { type: TradeEventType; payload: Prisma.InputJsonValue }[];
-}
-
 const withSymbol = { symbol: { select: { name: true } } } as const;
 
-/** Trades, their events, and the account/symbol rows a trade needs. */
+/** Trade reads, and the account/symbol rows a trade needs (writes: `TradeStore` in @app/trading). */
 @injectable()
 export class TradesRepository extends BaseRepository<
   Trade,
@@ -54,42 +45,6 @@ export class TradesRepository extends BaseRepository<
 
   byIdempotencyKey(key: string): Promise<TradeWithSymbol | null> {
     return this.prisma.trade.findUnique({ where: { idempotencyKey: key }, include: withSymbol });
-  }
-
-  createQueued(data: Prisma.TradeUncheckedCreateInput): Promise<TradeWithSymbol> {
-    return this.prisma.trade.create({ data: { ...data, status: 'QUEUED' }, include: withSymbol });
-  }
-
-  markPlaced(id: string, update: PlacedUpdate): Promise<TradeWithSymbol> {
-    return this.prisma.trade.update({
-      where: { id },
-      data: {
-        status: update.status,
-        brokerOrderId: update.brokerOrderId,
-        brokerPositionId: update.brokerPositionId,
-        openedAt: update.openedAt,
-        events: { create: update.events },
-      },
-      include: withSymbol,
-    });
-  }
-
-  markRejected(id: string, message: string, payload: Prisma.InputJsonValue): Promise<Trade> {
-    return this.prisma.trade.update({
-      where: { id },
-      data: {
-        status: 'REJECTED',
-        errorMessage: message,
-        events: { create: { type: 'ORDER_REJECTED', payload } },
-      },
-    });
-  }
-
-  markFailed(id: string, message: string): Promise<Trade> {
-    return this.prisma.trade.update({
-      where: { id },
-      data: { status: 'FAILED', errorMessage: message, events: { create: { type: 'ERROR' } } },
-    });
   }
 
   findForUser(userId: string, id: string): Promise<TradeWithSymbol | null> {

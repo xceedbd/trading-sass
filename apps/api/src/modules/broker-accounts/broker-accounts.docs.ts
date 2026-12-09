@@ -1,4 +1,5 @@
 import {
+  autoTradingUpdateSchema,
   BROKER_ACCESS_TYPES,
   BROKER_ACCOUNT_STATUSES,
   connectBrokerAccountSchema,
@@ -85,5 +86,22 @@ export const registerBrokerAccountsDocs = (docs: ApiDocs): void => {
     summary: 'Disconnect and remove the account (trade history is kept)',
     request: { params: idParam },
     responses: { 204: { description: 'Removed' }, 404: error('Not found') },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/broker-accounts/{id}/auto-trading',
+    ...base,
+    summary: 'Turn auto trading on (2FA code + risk terms) or off for one account',
+    request: {
+      params: idParam,
+      body: { content: { 'application/json': { schema: autoTradingUpdateSchema } } },
+    },
+    responses: {
+      200: { description: 'Account', content: ok(account) },
+      400: error('Invalid two-factor code or terms not accepted'),
+      402: error('Plan without auto trading, or not active'),
+      403: error('Two-factor authentication off, or real-money account during development'),
+      409: error('Read-only or not connected'),
+    },
   });
 };

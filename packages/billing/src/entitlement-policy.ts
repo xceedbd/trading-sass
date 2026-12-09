@@ -4,6 +4,9 @@ import { z } from 'zod';
 /** Subscription states that receive signals (GRACE keeps service while a renewal is paid). */
 export const ENTITLED_STATUSES: readonly SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'GRACE'];
 
+/** States that may auto-trade: GRACE keeps signals but stops auto trading (SPEC FR-9). */
+export const AUTO_TRADING_STATUSES: readonly SubscriptionStatus[] = ['TRIAL', 'ACTIVE'];
+
 const stylesSchema = z.array(z.enum(TradingStyle));
 
 export interface PlanLimits {

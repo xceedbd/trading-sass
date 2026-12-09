@@ -16,20 +16,6 @@ export class ReadOnlyAccountError extends ConflictError {
   }
 }
 
-/**
- * No clear answer from the broker. The order may or may not exist, so we do
- * not resend it; the trade is stored as FAILED for the customer to check.
- */
-export class TradeUnconfirmedError extends AppError {
-  constructor(readonly tradeId: string) {
-    super(
-      'The broker did not confirm the order. Check your MT terminal before trying again.',
-      502,
-      { code: 'TRADE_UNCONFIRMED', details: { tradeId } },
-    );
-  }
-}
-
 /** The idempotency key was already used by another customer. */
 export class IdempotencyKeyConflictError extends ConflictError {
   constructor() {

@@ -487,6 +487,21 @@ symbol ⇒ WebSocket event + Telegram + Web Push. For users with
    with SL/TP via `IBrokerGateway`.
 5. Save `Trade`, audit log, notify.
 
+As built (F-037): customers opt in per broker account with
+`PUT /broker-accounts/:id/auto-trading` (6-digit 2FA code + `acceptRisk`;
+records an AUTO_TRADING consent and an AUTO_TRADE_ON/OFF audit row; needs a
+TRADING + CONNECTED account and a TRIAL/ACTIVE plan; real-money accounts
+blocked while `ALLOW_LIVE_TRADING=false`). `SignalDispatcher` schedules one
+`execution` job per opted-in account (`executionJobId` =
+`execute:<account>:<signal>`) before sending alerts. `AutoTrader` re-checks
+everything at run time (account, signal still open, entitlement, plan,
+`RiskGate`, live price/spread via `TradePlanner`, lot via `PositionSizer`),
+then `OrderPlacer` stores the QUEUED trade (`idempotencyKey`
+`auto:<account>:<signal>`, MT clientId = trade id) before sending. A
+duplicate key means another run owns the order; an unclear broker answer
+leaves the trade FAILED and is never resent. Manual trades
+(`/trades`) use the same `TradePlanner` and `OrderPlacer`.
+
 **D. Trade management** (`TradeManager`)
 Subscribes to position price updates; at 1:2 ⇒ partial close 50% + SL to
 entry; respects lot step rules (see DETECTION_RULES.md §12).

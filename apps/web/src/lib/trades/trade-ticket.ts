@@ -37,7 +37,9 @@ const LOT_REASONS: Record<LotUnavailableReason, string> = {
     'Your risk setting gives less than the broker’s minimum lot. Enter a lot yourself or skip this trade.',
   NO_RATE:
     'We could not convert this symbol’s profit to your account currency. Enter a lot yourself.',
-  INVALID_INPUT: 'Price is already past the stop loss, so no lot is suggested.',
+  PAST_STOP: 'Price is already past the stop loss, so no lot is suggested.',
+  INVALID_INPUT:
+    'The broker’s symbol details look wrong, so no lot is suggested. Enter one yourself.',
 };
 
 export function lotHint(preview: TradePreviewDto): string {

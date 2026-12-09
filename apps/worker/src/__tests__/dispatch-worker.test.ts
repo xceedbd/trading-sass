@@ -100,12 +100,42 @@ describe('SignalDispatcher', () => {
     return { dispatcher, notified, live };
   };
 
+  it('queues auto trades for the entitled users before alerting them', async () => {
+    const order: string[] = [];
+    const scheduled: { signalId: string; users: readonly string[] }[] = [];
+    const dispatcher = new SignalDispatcher(
+      logger,
+      clock,
+      { findToDispatch: () => Promise.resolve(signalRow()) },
+      { entitledUsers: () => Promise.resolve(['u1', 'u2']) },
+      {
+        notify: () => {
+          order.push('notify');
+          return Promise.resolve({ created: true, queued: [], muted: null });
+        },
+      },
+      new RecordingLive(),
+      'https://app.example',
+      {
+        schedule: (signalId, users) => {
+          order.push('schedule');
+          scheduled.push({ signalId, users });
+          return Promise.resolve(3);
+        },
+      },
+    );
+    await expect(dispatcher.dispatch(ID)).resolves.toMatchObject({ executions: 3 });
+    expect(scheduled).toEqual([{ signalId: ID, users: ['u1', 'u2'] }]);
+    expect(order[0]).toBe('schedule');
+  });
+
   it('alerts each entitled user and sends one live event to them', async () => {
     const { dispatcher, notified, live } = build(signalRow(), ['u1', 'u2']);
     await expect(dispatcher.dispatch(ID)).resolves.toEqual({
       status: 'dispatched',
       users: 2,
       alerted: 2,
+      executions: 0,
     });
     expect(notified.map((n) => [n.userId, n.signalId, n.url])).toEqual([
       ['u1', ID, `https://app.example/signals/${ID}`],
@@ -142,7 +172,7 @@ describe('dispatch queue', () => {
     const worker = new SignalDispatchWorker(logger, {
       dispatch: (id) => {
         seen.push(id);
-        return Promise.resolve({ status: 'dispatched', users: 0, alerted: 0 });
+        return Promise.resolve({ status: 'dispatched', users: 0, alerted: 0, executions: 0 });
       },
     });
     expect(worker.queueName).toBe(QUEUE_NAMES.SIGNAL_DISPATCH);
@@ -322,6 +352,7 @@ describe.runIf(Boolean(dbUrl))('SignalDispatcher with MySQL', () => {
       status: 'dispatched',
       users: 1,
       alerted: 1,
+      executions: 0,
     });
     expect(live.messages.map((m) => m.userIds)).toEqual([[follower]]);
     const rows = await prisma.notification.findMany({

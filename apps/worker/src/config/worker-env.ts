@@ -32,6 +32,11 @@ export const workerEnvSchema = baseEnvSchema.extend({
   /** Market data (F-019): MetaApi token + the owner's feed account; without both the queue is off. */
   METAAPI_TOKEN: z.string().min(1).optional(),
   METAAPI_FEED_ACCOUNT_ID: z.string().min(1).optional(),
+  /** Auto trading on real-money accounts (F-037); off until launch: demo accounts only. */
+  ALLOW_LIVE_TRADING: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   /** Feed broker server time minus UTC in minutes (whole hours); sets D1/W1/MN1 boundaries. */
   FEED_SERVER_OFFSET_MINUTES: z.coerce
     .number()
