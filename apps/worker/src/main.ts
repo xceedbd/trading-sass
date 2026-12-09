@@ -4,6 +4,9 @@ import { DatabaseClient } from '@app/database';
 import { CandleRepository } from '@app/market-data';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config/worker-env.js';
+import { AnalysisRepository } from './jobs/analysis/analysis.repository.js';
+import { AnalysisService } from './jobs/analysis/analysis.service.js';
+import { SignalTracker } from './jobs/analysis/signal-tracker.js';
 import { BacktestRunRepository } from './jobs/backtest/backtest-run.repository.js';
 import { BacktestRunService } from './jobs/backtest/backtest-run.service.js';
 import { BillingWiring } from './jobs/billing/billing-wiring.js';
@@ -22,7 +25,8 @@ async function main(): Promise<void> {
 
   const databaseUrl = config.get('DATABASE_URL');
   const prisma = databaseUrl === undefined ? null : DatabaseClient.create({ url: databaseUrl });
-  if (prisma === null) logger.warn('DATABASE_URL not set: billing and backtest queues disabled');
+  if (prisma === null)
+    logger.warn('DATABASE_URL not set: billing, backtest and analysis queues disabled');
   const billingSweeper =
     prisma === null
       ? undefined
@@ -53,12 +57,24 @@ async function main(): Promise<void> {
           new CandleRepository(prisma),
         );
 
+  const analysisRepository = prisma === null ? null : new AnalysisRepository(prisma);
+  const analysis =
+    prisma === null || analysisRepository === null
+      ? undefined
+      : new AnalysisService(
+          logger,
+          analysisRepository,
+          new CandleRepository(prisma),
+          new SignalTracker(logger, analysisRepository),
+        );
+
   const registry = new WorkerRegistry(
     createWorkers({
       logger,
       clock,
       redis: connection,
       ...(backtests === undefined ? {} : { backtests }),
+      ...(analysis === undefined ? {} : { analysis }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),
