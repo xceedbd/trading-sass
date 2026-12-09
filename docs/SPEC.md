@@ -123,3 +123,5 @@ broker), news-based filters, social features, affiliate program.
    Wyckoff phases (see DETECTION_RULES.md ⚠ items).
 6. Which symbols at launch (e.g. XAUUSD, EURUSD, GBPUSD, USDJPY, …)?
 7. Exness feed account: demo or live?
+8. Email provider for verification / password-reset mails (e.g. Postmark,
+   Amazon SES, Resend, or your own SMTP). Until then mails are only logged.

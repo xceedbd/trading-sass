@@ -17,6 +17,36 @@ Template:
 
 ---
 
+## 2026-12-09 · F-010 · Auth module
+- Status: DONE
+- What changed: `apps/api/src/modules/auth/`: register (creates user + ToS/Risk
+  consents in one write, mails a verify link), login, refresh, logout, me,
+  verify-email, resend-verification, forgot-password, reset-password.
+  Classes: `AuthService`, `AccountService`, `SessionService`,
+  `AccessTokenService` (jose, HS256, 15m), `PasswordHasher` (argon2id, dummy
+  verify for unknown emails), `SecureTokens` (256-bit tokens, only HMAC
+  stored), `AuthCookie`, `AuthGuard`, 3 repositories. Core: `IMailer` +
+  `LogMailer`/`RecordingMailer`, `Duration` env parser, `set-cookie` redacted.
+  Shared: `AuthSession`, auth error codes, `LEGAL_DOC_VERSIONS`.
+  New env: `JWT_ACCESS_SECRET`, `AUTH_TOKEN_SECRET` (min 32 chars),
+  `REFRESH_TOKEN_TTL`, `WEB_BASE_URL`, `COOKIE_SECURE`, `AUTH_RATE_LIMIT_*`
+  (replaces `JWT_REFRESH_*`).
+- Tests: 12 MySQL flow tests (register, duplicate, login, rotation + reuse
+  revokes session, logout, expired access token, verify once, resend voids old
+  link, reset signs out everywhere and works once, expired reset, suspended,
+  2FA required), 8 HTTP tests (guard, validation, rate limit 429, OpenAPI),
+  10 unit tests. Smoke-tested the built API with curl against MySQL.
+- Decisions: refresh token = `<sessionId>.<secret>` so a reused (old) token
+  is detected and the session revoked; clients must refresh one at a time.
+  Logins allowed before email verification (features gate on it later).
+  Forgot-password always answers 202. Accounts with 2FA get
+  `TWO_FACTOR_REQUIRED` until F-011 adds TOTP. Emails are logged (bodies only
+  outside production) until an email provider is chosen.
+- Follow-ups / open questions: owner to pick an email provider (e.g. Postmark,
+  Amazon SES, Resend, SMTP). Audit log entries for login come with F-042.
+  Mobile clients will need the refresh token in the body (later).
+- PR / commit: F-010 PR
+
 ## 2026-12-09 · F-009 · CI on GitHub Actions
 - Status: DONE
 - What changed: `.github/workflows/ci.yml` runs on every PR and push to

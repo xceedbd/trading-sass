@@ -1,4 +1,4 @@
-import { baseEnvSchema, Config } from '@app/core';
+import { baseEnvSchema, Config, Duration } from '@app/core';
 import { z } from 'zod';
 
 const csv = z
@@ -21,6 +21,24 @@ export const apiEnvSchema = baseEnvSchema.extend({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   APP_VERSION: z.string().default('0.0.0'),
+  /** Where the web app runs; used for links in emails. */
+  WEB_BASE_URL: z.url().default('http://localhost:3000'),
+
+  // --- Auth ---
+  /** HMAC key for access-token JWTs (HS256). Generate: `openssl rand -hex 32`. */
+  JWT_ACCESS_SECRET: z.string().min(32, 'Use at least 32 characters'),
+  JWT_ACCESS_TTL: Duration.schema('15m'),
+  /** HMAC key for hashing refresh and one-time tokens before they are stored. */
+  AUTH_TOKEN_SECRET: z.string().min(32, 'Use at least 32 characters'),
+  REFRESH_TOKEN_TTL: Duration.schema('30d'),
+  /** `Secure` flag on the refresh cookie; defaults to on in production. */
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  /** Stricter limit for login/register/password endpoints, per IP. */
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
 });
 
 export type ApiEnv = z.output<typeof apiEnvSchema>;

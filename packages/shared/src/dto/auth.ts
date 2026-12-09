@@ -43,7 +43,14 @@ export interface AuthUser {
   email: string;
   name: string | null;
   role: 'CUSTOMER' | 'SUPPORT' | 'ADMIN';
+  status: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED' | 'BANNED';
+  emailVerified: boolean;
   twoFactorEnabled: boolean;
+}
+
+/** Body of register / login / refresh responses (refresh token goes in an httpOnly cookie). */
+export interface AuthSession extends AuthTokens {
+  user: AuthUser;
 }
 
 export interface AuthTokens {

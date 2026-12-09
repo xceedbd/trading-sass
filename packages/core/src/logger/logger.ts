@@ -28,6 +28,7 @@ export const REDACT_PATHS: readonly string[] = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["x-api-key"]',
+  'res.headers["set-cookie"]',
 ];
 
 export interface LoggerOptions {

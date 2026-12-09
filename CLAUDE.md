@@ -77,7 +77,11 @@ docs/                   spec, architecture, rules, tracker, task log
 13. API modules: add the module class to `apps/api/src/modules/index.ts`,
     document each route in `<name>.docs.ts` (served at `/api/v1/openapi.json`),
     and annotate nothing for declarations (apps build with `declaration: false`).
-    Tests build the app with `buildTestApp()` from `src/__tests__/test-app.ts`.
+    Tests build the app with `buildTestApp()` from `src/__tests__/test-app.ts`
+    (pass `prisma`/`mailer`/`clock` for DB flows). Protect routes with
+    `guard.authenticate` (resolve `AuthGuard` from `modules/auth`), then
+    `AuthGuard.requireRole(...)`; read the caller with `AuthGuard.context(res)`.
+    Email goes through `IMailer` (`TOKENS.Mailer`), never a provider SDK.
 14. Frontend: API access only through `ApiClient` subclasses in
     `apps/web/src/lib/api/` (instances in `api` from `@/lib/api`); server
     state via TanStack Query; reusable UI in `packages/ui`; Tailwind only
