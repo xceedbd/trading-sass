@@ -56,7 +56,8 @@ Rules:
 | F-024b | Engine: advanced / countertrend order flow | F-024 | NEEDS_OWNER | Fixture tests §8 | Needs owner definition (DETECTION_RULES §8 proposal) |
 | F-025 | Engine: WyckoffDetector (accumulation/distribution approximation) | F-023 | NEEDS_OWNER | Fixture tests §10 | NEEDS_OWNER definitions; proposal + question in TASKS.md (2026-12-09) |
 | F-026 | Engine: ConfluenceScorer, ScenarioBuilder, RiskRewardCalculator, SignalBuilder, StylePipelines (Scalp/Day/Swing) with versioned EngineConfig | F-021..F-024 | DONE | ≥3 confluences & RR≥3 enforced; golden tests | `StylePipeline.for(config).run()`; Wyckoff/inducement confluences added with F-025/F-022b |
-| F-027 | Backtester package + admin backtest runs | F-026, F-019 | TODO | Same engine classes; metrics stored in BacktestRun | |
+| F-027 | Backtester package + admin backtest runs | F-026, F-019 | DONE | Same engine classes; metrics stored in BacktestRun | Pure `BacktestRunner` (replay, trade simulation, metrics); persistence + admin runs split to F-027b |
+| F-027b | Backtest runs: `backtest` queue + BacktestWorker (load candles, run, store BacktestRun/BacktestTrade), admin API to start/list/view runs | F-027, F-019 | TODO | Run stored with metrics + trades; idempotent job id per run | |
 
 ## Phase 3 – Signals & notifications
 
