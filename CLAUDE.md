@@ -81,7 +81,12 @@ docs/                   spec, architecture, rules, tracker, task log
 14. Frontend: API access only through `ApiClient` subclasses in
     `apps/web/src/lib/api/`; reusable UI in `packages/ui`; Tailwind only (no
     other CSS frameworks).
-15. Database changes: edit `packages/database/prisma/schema.prisma`, then
+15. Workers: one `BaseWorker` subclass per queue (names in core
+    `QUEUE_NAMES`), registered in `apps/worker/src/jobs/index.ts`. Producers
+    use `QueueProducer` with a deterministic `jobId` for anything that must
+    not run twice. New env vars used by tests must be added to the `test`
+    task `env` list in `turbo.json`, or Turbo hides them.
+16. Database changes: edit `packages/database/prisma/schema.prisma`, then
     `pnpm db:migrate --name <change>`; never edit an applied migration.
     Prisma 7: connection URLs live in `packages/database/prisma.config.ts`,
     the client needs the MariaDB adapter (`DatabaseClient.create`), and the
@@ -98,6 +103,7 @@ pnpm db:generate | db:deploy | db:studio
 TEST_DATABASE_URL=mysql://trading:trading@127.0.0.1:3306/trading_sass_test TEST_REDIS_URL=redis://127.0.0.1:6379/1 pnpm test   # incl. DB/Redis integration tests
 pnpm dev                      # all apps (turbo)
 pnpm --filter @app/api dev    # API on :4000 (tsx watch, reads root .env)
+pnpm --filter @app/worker dev # BullMQ workers (WORKER_QUEUES selects queues)
 pnpm lint && pnpm typecheck && pnpm test
 pnpm format            # prettier --write (format:check in CI)
 pnpm --filter @app/analysis-engine test

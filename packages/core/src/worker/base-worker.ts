@@ -23,11 +23,20 @@ export const DEFAULT_JOB_OPTIONS: JobsOptions = {
   removeOnFail: 5_000,
 };
 
+/** What the registry needs from any worker, regardless of its job type. */
+export interface IManagedWorker {
+  readonly queueName: string;
+  readonly isRunning: boolean;
+  /** Returns the underlying BullMQ worker (opaque to the registry). */
+  start(connection: ConnectionOptions): unknown;
+  stop(): Promise<void>;
+}
+
 /**
  * Base for BullMQ workers. Subclasses set `queueName`, optionally a zod
  * `schema` for the job data, and implement `process`.
  */
-export abstract class BaseWorker<TData, TResult = void> {
+export abstract class BaseWorker<TData, TResult = void> implements IManagedWorker {
   abstract readonly queueName: string;
   protected readonly concurrency: number = 1;
   /** When set, job data is validated before `process` runs. */
