@@ -21,6 +21,8 @@ export const apiEnvSchema = baseEnvSchema.extend({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   APP_VERSION: z.string().default('0.0.0'),
+  /** Public URL of this API incl. /api/v1 (payment provider callbacks). */
+  API_PUBLIC_URL: z.url().default('http://localhost:4000/api/v1'),
   /** Where the web app runs; used for links in emails. */
   WEB_BASE_URL: z.url().default('http://localhost:3000'),
 
@@ -40,6 +42,13 @@ export const apiEnvSchema = baseEnvSchema.extend({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  // --- Payments (NOWPayments). Billing returns 503 until both are set. ---
+  NOWPAYMENTS_API_KEY: z.string().min(1).optional(),
+  NOWPAYMENTS_IPN_SECRET: z.string().min(1).optional(),
+  NOWPAYMENTS_SANDBOX: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   /** Stricter limit for login/register/password endpoints, per IP. */
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),

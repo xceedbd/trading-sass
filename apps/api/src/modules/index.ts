@@ -1,5 +1,6 @@
 import type { BaseModule } from '@app/core';
 import { AuthModule } from './auth/index.js';
+import { BillingModule } from './billing/index.js';
 import { ConsentsModule } from './consents/index.js';
 import { HealthModule } from './health/index.js';
 import { PlansModule } from './plans/index.js';
@@ -12,4 +13,5 @@ export const createModules = (): BaseModule[] => [
   new AuthModule(),
   new ConsentsModule(),
   new PlansModule(),
+  new BillingModule(),
 ];

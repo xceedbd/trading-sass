@@ -1,5 +1,11 @@
 import 'reflect-metadata';
-import { FixedClock, LoggerFactory, RecordingMailer, type IMailer } from '@app/core';
+import {
+  FixedClock,
+  LoggerFactory,
+  RecordingMailer,
+  type IMailer,
+  type IPaymentGateway,
+} from '@app/core';
 import { DatabaseClient, type PrismaClient } from '@app/database';
 import type { Express } from 'express';
 import type { Redis } from 'ioredis';
@@ -39,6 +45,7 @@ export interface TestAppOptions {
   prisma?: PrismaClient;
   redis?: Redis;
   mailer?: IMailer;
+  paymentGateway?: IPaymentGateway;
 }
 
 /** Placeholder client: connects lazily, so tests that never query never need MySQL. */
@@ -55,6 +62,7 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
     prisma: options.prisma ?? idlePrisma,
     ...(options.redis === undefined ? {} : { redis: options.redis }),
     mailer: options.mailer ?? new RecordingMailer(),
+    ...(options.paymentGateway === undefined ? {} : { paymentGateway: options.paymentGateway }),
   });
   return AppFactory.create(container, createModules());
 }

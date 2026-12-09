@@ -131,7 +131,7 @@ export class SignalService extends BaseService {
 | `consents` | `ConsentsService`, `EligibilityService` | versioned ToS/Risk/Privacy consents (current versions in `LEGAL_VERSIONS`); `EligibilityService.assertCanSubscribe` = country not blocked + current consents (FR-4) |
 | `plans` | `PlansService`, `PlansRepository`, `PlanMapper` | tiers & prices editable by admins (`PATCH /plans/:id`); deactivate instead of delete; `getActiveByCode` for checkout |
 | `subscriptions` | `SubscriptionService`, `EntitlementService` | active? which symbols? trial? |
-| `billing` | `BillingService`, `IPaymentGateway` → `NowPaymentsGateway`, `WebhookVerifier` | invoices, IPN, ledger |
+| `billing` | `BillingService` (API) over the shared `@app/billing` package: `InvoiceIssuer`, `PaymentProcessor`, `SubscriptionSweeper`, `SubscriptionLifecycle` (pure), repositories; `IPaymentGateway` → `NowPaymentsGateway` | `POST /billing/checkout` (re-uses an open invoice), `GET /billing/invoices`, `GET /billing/subscription`, signed IPN at `POST /billing/webhooks/nowpayments` (idempotent via `payment_webhooks`), admin mark-paid. Worker `BillingWorker` (queue `billing`) sweeps ACTIVE→GRACE→EXPIRED and issues renewal invoices. 503 until NOWPayments keys are set |
 | `broker-accounts` | `BrokerAccountService`, `IBrokerGateway` | connect/disconnect, status, balance |
 | `symbols` | `SymbolService`, `SymbolMapService` | master list + per-broker mapping |
 | `market-data` | `CandleRepository`, `CandleAggregator`, `MarketFeedService` | M1 ingest, resample all TFs |

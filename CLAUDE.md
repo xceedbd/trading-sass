@@ -40,6 +40,7 @@ packages/analysis-engine pure TS detectors & signal builder (NO I/O)
 packages/backtester     replays candles through analysis-engine
 packages/broker-gateway IBrokerGateway + MetaApiGateway
 packages/payment-gateway NowPaymentsGateway (IPaymentGateway is in core)
+packages/billing        billing domain shared by api + worker (invoices, IPN, sweeps)
 packages/ui             shared React components
 docs/                   spec, architecture, rules, tracker, task log
 ```
