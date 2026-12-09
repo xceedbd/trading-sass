@@ -1,15 +1,10 @@
 import { BaseService, inject, injectable, TOKENS, type IClock, type Logger } from '@app/core';
 import type { Session } from '@app/database';
 import type { ApiConfig } from '../../../config/api-env.js';
+import type { ClientMeta } from '../../../http/client-meta.js';
 import { InvalidTokenError } from '../auth.errors.js';
 import { SessionRepository } from '../repositories/session.repository.js';
 import { SecureTokens } from './secure-tokens.js';
-
-/** Where a request came from; stored on the session for the user's device list. */
-export interface ClientMeta {
-  ip: string | null;
-  userAgent: string | null;
-}
 
 export interface IssuedSession {
   sessionId: string;

@@ -126,7 +126,9 @@ export class SignalService extends BaseService {
 | Module | Main classes | Notes |
 |---|---|---|
 | `auth` | `AuthService`, `AccountService`, `SessionService`, `AccessTokenService` (JWT HS256), `PasswordHasher` (argon2id), `SecureTokens` (HMAC-stored tokens), `AuthGuard`, `TwoFactorService` + `Totp` (RFC 6238; seed encrypted with core `SecretBox`; each code usable once) | access token 15 min (`Authorization: Bearer`) + rotating refresh token `<sessionId>.<secret>` in an httpOnly SameSite=Strict cookie on `/api/v1/auth`; reusing an old refresh token revokes the session; emails go through `IMailer` (`TOKENS.Mailer`) |
-| `users` | `UserService`, `UserRepository` | profile, country, ToS acceptance record |
+| `users` | `UserService`, `UserRepository` | profile, country (`UserRepository` lives in `auth` until this module exists) |
+| `settings` | `SettingsService`, `SettingsRepository` | typed access to admin-editable `app_settings` (blocked countries, legal versions, kill switch); bad values fall back to defaults |
+| `consents` | `ConsentsService`, `EligibilityService` | versioned ToS/Risk/Privacy consents (current versions in `LEGAL_VERSIONS`); `EligibilityService.assertCanSubscribe` = country not blocked + current consents (FR-4) |
 | `plans` | `PlanService` | tiers & prices editable in admin (`maxSymbols`, `maxBrokerAccounts`, `priceUsd`) |
 | `subscriptions` | `SubscriptionService`, `EntitlementService` | active? which symbols? trial? |
 | `billing` | `BillingService`, `IPaymentGateway` → `NowPaymentsGateway`, `WebhookVerifier` | invoices, IPN, ledger |
