@@ -27,3 +27,7 @@ export const explainJobId = (signalId: string): string => `explain:${signalId}`;
 /** Notifications queue job (F-031): one per stored notification row. */
 export const SEND_NOTIFICATION_JOB = 'send';
 export const notificationJobId = (notificationId: string): string => `notify:${notificationId}`;
+
+/** Signal dispatch queue job (F-032): one per new signal, fans it out to entitled users. */
+export const DISPATCH_SIGNAL_JOB = 'dispatch';
+export const dispatchJobId = (signalId: string): string => `dispatch:${signalId}`;

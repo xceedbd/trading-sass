@@ -5,6 +5,8 @@ import { Redis } from 'ioredis';
 import { AppFactory } from './app.js';
 import { ApiContainer } from './bootstrap/api-container.js';
 import { loadApiConfig } from './config/api-env.js';
+import { LiveGateway, RedisLiveSubscriber } from './live/index.js';
+import { AccessTokenService } from './modules/auth/index.js';
 import { createModules } from './modules/index.js';
 
 /** Process entry point: wire dependencies, listen, shut down gracefully. */
@@ -20,10 +22,27 @@ function main(): void {
     logger.info({ port: config.get('API_PORT') }, 'API listening');
   });
 
+  // Live events (F-032): Socket.IO on the same port, fed by the worker over Redis.
+  const live = new LiveGateway(
+    logger,
+    container.resolve(AccessTokenService),
+    config.get('CORS_ORIGINS'),
+  );
+  live.attach(server);
+  const liveSubscriber = new RedisLiveSubscriber(logger, redis.duplicate(), (message) => {
+    live.deliver(message);
+  });
+  liveSubscriber.start().catch((error: unknown) => {
+    logger.error({ err: error }, 'live channel subscription failed');
+  });
+
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
-    server.close(() => {
-      void Promise.allSettled([prisma.$disconnect(), redis.quit()]).then(() => process.exit(0));
+    // Closing Socket.IO also closes the HTTP server it is attached to.
+    void live.close().finally(() => {
+      void Promise.allSettled([prisma.$disconnect(), liveSubscriber.stop(), redis.quit()]).then(
+        () => process.exit(0),
+      );
     });
     setTimeout(() => process.exit(1), 10_000).unref();
   };

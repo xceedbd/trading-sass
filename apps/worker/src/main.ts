@@ -23,6 +23,8 @@ import { BILLING_SWEEP_JOB } from './jobs/billing/billing.worker.js';
 import { ExplanationRepository } from './jobs/explanation/explanation.repository.js';
 import { ExplanationService } from './jobs/explanation/explanation.service.js';
 import { ExplanationScheduler } from './jobs/explanation/explanation.worker.js';
+import { DispatchWiring } from './jobs/dispatch/dispatch-wiring.js';
+import { DispatchScheduler, SignalListeners } from './jobs/dispatch/dispatch.worker.js';
 import { createWorkers } from './jobs/index.js';
 import { MarketDataWiring, QueueBackfillScheduler } from './jobs/market-data/market-data-wiring.js';
 import { MARKET_POLL_JOB } from './jobs/market-data/market-data.worker.js';
@@ -99,10 +101,17 @@ async function main(): Promise<void> {
           analysisRepository,
           new CandleRepository(prisma),
           new SignalTracker(logger, analysisRepository),
-          explanations === undefined
-            ? {}
-            : { listener: new ExplanationScheduler(logger, jobQueue) },
+          {
+            listener: new SignalListeners([
+              new DispatchScheduler(logger, jobQueue),
+              ...(explanations === undefined ? [] : [new ExplanationScheduler(logger, jobQueue)]),
+            ]),
+          },
         );
+  const dispatch =
+    prisma === null
+      ? undefined
+      : DispatchWiring.dispatcher(config, logger, clock, prisma, connection, jobQueue);
 
   const registry = new WorkerRegistry(
     createWorkers({
@@ -115,6 +124,7 @@ async function main(): Promise<void> {
       ...(prisma === null
         ? {}
         : { notifications: NotificationWiring.sender(config, logger, clock, prisma) }),
+      ...(dispatch === undefined ? {} : { dispatch }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),
