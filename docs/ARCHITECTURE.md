@@ -239,6 +239,16 @@ class composed from detectors + a versioned `EngineConfig`. Rules are in
   It returns the `SignalCandidate` (decimal strings, `dedupeKey`,
   `expiresAt` from the last bar's close, no clock) or the rejection codes,
   plus every timeframe analysis for the snapshot.
+- Backtester (`packages/backtester`, F-027): `BacktestRunner.run({ symbol,
+  digits, config, candles per TF, options: { from, to, lookbackBars,
+  costs } })` calls the same `StylePipeline` at every close of the finest
+  entry-timeframe bar, giving it only the candles closed by then (last
+  `lookbackBars`, default 300; live analysis must use the same window).
+  `TradeSimulator` follows each signal on execution candles (pending limit
+  → expiry, or fill → SL / TP1 50 % + stop to entry / final TP; stop first
+  when a bar hits both; spread + commission charged in R).
+  `MetricsCalculator` gives win rate, expectancy, profit factor, max
+  drawdown, planned RR and trades per month, in R.
 - No repainting: a detector run on the first k bars returns exactly what the
   full run reports before bar k (prefix tests enforce this).
 

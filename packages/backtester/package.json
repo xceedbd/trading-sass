@@ -20,5 +20,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo coverage"
+  },
+  "dependencies": {
+    "@app/analysis-engine": "workspace:*",
+    "@app/shared": "workspace:*"
   }
 }

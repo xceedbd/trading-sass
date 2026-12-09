@@ -17,6 +17,31 @@ Template:
 
 ---
 
+## 2026-12-09 · F-027 · Backtester package (replay, trade simulation, metrics)
+- Status: DONE (persistence, queue and admin runs split to F-027b)
+- What changed: `packages/backtester`: `CandleWindow` (candles closed at a
+  time, MN1 closes at the next calendar month), `TradeSimulator`,
+  `MetricsCalculator`, `BacktestRunner`; depends on `@app/analysis-engine`.
+- Tests: 19 backtester tests: every trade path (TP, SL, break-even after
+  TP1, stop-first ambiguity, fill-bar stop, expiry, gap fill, SELL mirror,
+  costs, end of data), candle windows, metrics, and a runner replay of the
+  engine's golden Day setup (+3.85R, signal only after the CHoCH closes,
+  no duplicate setup, expiry, spread).
+- Decisions: decision points = closes of the finest entry-timeframe bar;
+  the engine sees the last 300 closed bars per timeframe (F-028 live
+  analysis must use the same window so live = backtest). One signal at a
+  time per symbol & style (live "no open signal" rule); a dedupe key is
+  used once. Entry = limit at the signal entry (a gap fills at the entry,
+  never better). When one bar reaches the stop and a target, the stop
+  wins; the fill bar only checks the stop. Results in R: partial = 50 % at
+  TP1 (1:2), the rest at stop-to-entry or final TP; spread + commission in
+  points charged once per trade. The "lot < 2 × min lot ⇒ no partial" rule
+  needs lot sizes and is not modelled (R-based). Walk-forward and the
+  visual review tool come with F-041.
+- Follow-ups: F-027b persistence/admin runs; owner to share a spread/
+  commission per symbol for realistic runs.
+- PR / commit: F-027 PR
+
 ## 2026-12-09 · F-026 · Engine: signal pipeline (scenario, confluences, RR, signal)
 - Status: DONE (F-025 Wyckoff set to NEEDS_OWNER, see below)
 - What changed: `packages/analysis-engine/src/config/engine-config.ts`
