@@ -6,6 +6,7 @@ import { BillingApi } from './billing-api';
 import { ConsentsApi } from './consents-api';
 import { HealthApi } from './health-api';
 import { PlansApi } from './plans-api';
+import { SymbolsApi } from './symbols-api';
 
 export * from './api-client';
 export * from './auth-api';
@@ -13,6 +14,7 @@ export * from './billing-api';
 export * from './consents-api';
 export * from './health-api';
 export * from './plans-api';
+export * from './symbols-api';
 
 /** The browser session (access token in memory, refresh token in an httpOnly cookie). */
 export const session = new SessionManager();
@@ -30,6 +32,7 @@ export const api = {
   plans: new PlansApi(options),
   billing: new BillingApi(options),
   consents: new ConsentsApi(options),
+  symbols: new SymbolsApi(options),
 } as const;
 
 session.attach(api.auth);

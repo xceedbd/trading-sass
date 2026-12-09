@@ -22,6 +22,22 @@ const PLAN = {
 export interface FakeApiOptions {
   /** Checkout answers 503 like an API without NOWPayments keys. */
   paymentsUnavailable?: boolean;
+  /** Start already signed in (refresh cookie valid) with this role. */
+  signedInAs?: 'CUSTOMER' | 'ADMIN';
+}
+
+interface FakeSymbol {
+  id: string;
+  name: string;
+  description: string | null;
+  assetClass: string;
+  digits: number;
+  pipSize: string;
+  contractSize: string;
+  feedSymbol: string;
+  isActive: boolean;
+  sortOrder: number;
+  maps: Record<string, unknown>[];
 }
 
 /**
@@ -30,10 +46,27 @@ export interface FakeApiOptions {
  */
 export class FakeApi {
   readonly requests: { method: string; path: string; body: unknown }[] = [];
-  private signedIn = false;
+  private signedIn: boolean;
   private invoice: Record<string, unknown> | null = null;
+  private readonly symbols: FakeSymbol[] = [
+    {
+      id: 'sym_xau',
+      name: 'XAUUSD',
+      description: 'Gold vs US Dollar',
+      assetClass: 'METAL',
+      digits: 3,
+      pipSize: '0.1',
+      contractSize: '100',
+      feedSymbol: 'XAUUSDm',
+      isActive: true,
+      sortOrder: 0,
+      maps: [],
+    },
+  ];
 
-  constructor(private readonly options: FakeApiOptions = {}) {}
+  constructor(private readonly options: FakeApiOptions = {}) {
+    this.signedIn = options.signedInAs !== undefined;
+  }
 
   async install(page: Page): Promise<void> {
     await page.route(`${API_URL}/**`, (route) => this.handle(route));
@@ -94,6 +127,9 @@ export class FakeApi {
     }
     if (!authed) return fail(401, 'UNAUTHORIZED', 'Please sign in');
 
+    const admin = this.symbolsAdmin(method, path, body);
+    if (admin !== null) return admin;
+
     if (path === '/consents/eligibility') {
       return ok({ canSubscribe: true, reasons: [], missingConsents: [] });
     }
@@ -124,6 +160,47 @@ export class FakeApi {
     return fail(404, 'NOT_FOUND', `No fake for ${method} ${path}`);
   }
 
+  /** Admin symbol endpoints (role is checked by the page, not faked here). */
+  private symbolsAdmin(method: string, path: string, body: unknown): [number, unknown] | null {
+    const ok = (data: unknown, status = 200): [number, unknown] => [
+      status,
+      { success: true, data },
+    ];
+    if (path === '/symbols/admin' && method === 'GET') return ok(this.symbols);
+    if (path === '/symbols' && method === 'POST') {
+      const dto = body as Omit<FakeSymbol, 'id' | 'maps'>;
+      const created: FakeSymbol = {
+        ...dto,
+        description: dto.description ?? null,
+        isActive: true,
+        id: `sym_${String(this.symbols.length + 1)}`,
+        maps: [],
+      };
+      this.symbols.push(created);
+      return ok(created, 201);
+    }
+    const mapMatch = /^\/symbols\/([^/]+)\/maps$/.exec(path);
+    if (mapMatch !== null && method === 'PUT') {
+      const symbol = this.symbols.find((s) => s.id === mapMatch[1]);
+      if (symbol === undefined) return null;
+      const map = {
+        id: `map_${String(symbol.maps.length + 1)}`,
+        symbolId: symbol.id,
+        ...(body as object),
+      };
+      symbol.maps.push(map);
+      return ok(map);
+    }
+    const idMatch = /^\/symbols\/([^/]+)$/.exec(path);
+    if (idMatch !== null && method === 'DELETE') {
+      const symbol = this.symbols.find((s) => s.id === idMatch[1]);
+      if (symbol === undefined) return null;
+      symbol.isActive = false;
+      return ok(symbol);
+    }
+    return null;
+  }
+
   private session(email = 'e2e@example.com') {
     return {
       accessToken: 'e2e-token',
@@ -132,7 +209,7 @@ export class FakeApi {
         id: 'user_e2e',
         email,
         name: null,
-        role: 'CUSTOMER',
+        role: this.options.signedInAs ?? 'CUSTOMER',
         status: 'PENDING_VERIFICATION',
         emailVerified: false,
         twoFactorEnabled: false,
