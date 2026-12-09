@@ -61,6 +61,8 @@ docs/                   spec, architecture, rules, tracker, task log
 5. **analysis-engine is pure:** no DB, network, clock (`Date.now`) or random.
    Each detector is a class implementing `IDetector<I, O>`, configured by
    params from `EngineConfig`. Same code is used live and in backtests.
+   Engine prices are integer points via `PriceScale` (exact, no floats);
+   detectors must not repaint (add a prefix test for each new detector).
 6. Validate every external input with zod. Throw `AppError` subclasses, never
    raw strings.
 7. Money & prices: `Prisma.Decimal` / decimal.js — **never** JS floats for

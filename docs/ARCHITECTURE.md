@@ -183,6 +183,22 @@ Each implements `IDetector<I, O>`; a `StylePipeline` (Swing/Day/Scalp) is a
 class composed from detectors + `StyleConfig`. Rules are in
 [DETECTION_RULES.md](./DETECTION_RULES.md).
 
+- Input is a `CandleSeries` (closed candles, oldest first) built from feed
+  candles with decimal-string prices and the symbol's `digits`. `PriceScale`
+  turns prices into exact integer **points**; every price comparison inside
+  the engine uses points and outputs convert back with `toPrice`. ATR and
+  weights are floats used only as thresholds.
+- Params are zod-parsed config classes (`StructureConfig`, …) with
+  DETECTION_RULES defaults; invalid input/config throws `EngineError`
+  (the engine does not depend on `@app/core`; the API/worker map it).
+- Structure: `AtrIndicator` → `SwingDetector` (fractal + ATR significance,
+  `confirmedAt` = first bar the swing is known) → `StructureAnalyzer`
+  (BOS/CHoCH, protected/targeted, staircase). `MarketStructureDetector` runs
+  both external (TF fractal size) and internal (`n = 1`, inside the current
+  leg) structure; `BiasVoter` combines HTF trends per style.
+- No repainting: a detector run on the first k bars returns exactly what the
+  full run reports before bar k (prefix tests enforce this).
+
 ---
 
 ## 4. Frontend (`apps/web`)
