@@ -194,7 +194,7 @@ BollingerRangeDetector, OrderFlowStateMachine, WyckoffDetector,
 ConfluenceScorer, ScenarioBuilder, RiskRewardCalculator, SignalBuilder
 ```
 Each implements `IDetector<I, O>`; a `StylePipeline` (Swing/Day/Scalp) is a
-class composed from detectors + `StyleConfig`. Rules are in
+class composed from detectors + a versioned `EngineConfig`. Rules are in
 [DETECTION_RULES.md](./DETECTION_RULES.md).
 
 - Input is a `CandleSeries` (closed candles, oldest first) built from feed
@@ -228,6 +228,17 @@ class composed from detectors + `StyleConfig`. Rules are in
   one timeframe into RIMC cycles (run it on internal structure for internal
   order flow); `FractalOrderFlow.confirm` checks an LTF continuation inside
   an HTF/MTF POI.
+- Signals (F-026): `EngineConfig.parse({ style, version, params })` (the
+  `engine_configs` row) composes every detector config plus signal params
+  (owner floors: ≥ 3 confluences, RR ≥ 3; TP1 fixed at 1:2).
+  `StylePipeline.for(config).run({ symbol, digits, candles per TF,
+  spreadPoints?, hasOpenSignal? })` runs `TimeframeAnalyzer` per timeframe,
+  `BiasVoter`, `ScenarioBuilder` (POI on structure TFs, else bias TFs lowest
+  first → `LtfTriggerFinder` on entry TFs → entry/SL/target),
+  `ConfluenceScorer`, `RiskRewardCalculator` and `SignalBuilder` (filters).
+  It returns the `SignalCandidate` (decimal strings, `dedupeKey`,
+  `expiresAt` from the last bar's close, no clock) or the rejection codes,
+  plus every timeframe analysis for the snapshot.
 - No repainting: a detector run on the first k bars returns exactly what the
   full run reports before bar k (prefix tests enforce this).
 

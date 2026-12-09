@@ -17,6 +17,46 @@ Template:
 
 ---
 
+## 2026-12-09 · F-026 · Engine: signal pipeline (scenario, confluences, RR, signal)
+- Status: DONE (F-025 Wyckoff set to NEEDS_OWNER, see below)
+- What changed: `packages/analysis-engine/src/config/engine-config.ts`
+  (`EngineConfig`: style, version, all detector params + signal params) and
+  `src/pipeline`: `TimeframeAnalyzer`, `LtfTriggerFinder`,
+  `ScenarioBuilder`, `ConfluenceScorer`, `RiskRewardCalculator`,
+  `SignalBuilder`, `StylePipeline` + `ScalpPipeline` / `DayPipeline` /
+  `SwingPipeline` (factory `StylePipeline.for(config)`).
+- Tests: 31 new engine tests (140 total): golden Day BUY signal (D1 demand
+  POI → M15 sweep + CHoCH, exact output), mirrored SELL, mid entry, spread
+  in SL, no signal before the CHoCH closes, stable setup after it, POI
+  time gating, every filter (RR, confluences, spread, open signal, neutral
+  bias, no data, stale trigger, close through POI), Swing and Scalp
+  timeframes, config floors and RR maths.
+- Decisions: `minConfluences` / `minRiskReward` can only be raised (zod
+  floor = owner rule); TP1 = 1:2 is not configurable. POI search order =
+  structure TFs, then bias TFs lowest first; the POI must be known (its
+  creation bar closed) before the LTF touch. LTF trigger = latest external
+  CHoCH/BOS in the bias direction within `triggerMaxAgeBars` (30) after a
+  touch; entry zone = the valid LTF zone created by that break (pivot >
+  internal range > range), else an FVG left during the reaction. Entry =
+  zone edge (or mid, rounded away from the stop). SL = min(zone low, sweep
+  wick) − ceil(0.1 × ATR) − spread (mirrored for sells). Final TP = nearest
+  opposing liquidity pool beyond the entry on the POI TF, else its targeted
+  swing, else the bias TFs; no "pick a further target to pass RR". Score =
+  POI zone score. Confluences now: HTF bias, premium/discount of the entry,
+  liquidity swept, FVG, LTF CHoCH, fresh entry zone, range deviation, BB
+  range, flip zone. `dedupeKey = symbol|style|direction|entryTf|zone base
+  time`; `expiresAt` = last entry bar close + style expiry (2h/12h/5d).
+- Follow-ups / open questions:
+  - Owner (F-025 Wyckoff): proposal = accumulation/distribution as a range
+    (§6) with phases: selling climax/automatic rally/secondary test bound
+    the range, a *spring* = a range deviation below the low closing back
+    inside, *LPS* = the first higher low after the spring that holds above
+    the range low, then sign of strength = breakout. Is that how you read
+    Wyckoff, and should spring/LPS count as one confluence or two?
+  - F-028 persists `SignalCandidate` + the analyses snapshot; news filter
+    later (§11).
+- PR / commit: F-026 PR
+
 ## 2026-12-09 · F-024 · Engine: order flow state machine
 - Status: DONE (countertrend order flow moved to F-024b, NEEDS_OWNER)
 - What changed: `packages/analysis-engine/src/orderflow`:
