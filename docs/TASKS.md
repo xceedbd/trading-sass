@@ -17,6 +17,24 @@ Template:
 
 ---
 
+## 2026-12-09 · F-013 · Plans module + admin editing
+- Status: DONE
+- What changed: `modules/plans/`: `GET /plans` (active, by `sortOrder`),
+  `GET /plans/:code`, admin-only `GET /plans/admin`, `POST /plans`,
+  `PATCH /plans/:id`, `DELETE /plans/:id` (deactivates). `PlansService`
+  (`getActiveByCode` for checkout in F-015), `PlansRepository`, `PlanMapper`
+  (`priceUsd` as `"49.00"`, built with `Prisma.Decimal`, never floats).
+  Shared: `planUpdateSchema` (partial, no defaults, code not editable),
+  `PlanDto`; `planUpsertSchema` rebuilt on the same field list.
+- Tests: 4 MySQL flows (create + unique code, customer 403 / anonymous 401,
+  edit price/limits with code unchanged + empty/unknown edits, public list
+  hides deactivated plans which stay in the DB), shared schema tests.
+- Decisions: plans are deactivated, never deleted, so subscriptions and
+  invoices keep a valid plan. Admin changes are logged with the actor id
+  until the audit log (F-042).
+- Follow-ups / open questions: admin UI comes with F-040.
+- PR / commit: F-013 PR
+
 ## 2026-12-09 · F-012 · Consents & country check
 - Status: DONE
 - What changed: `settings` module (`SettingsService` reads `app_settings` with

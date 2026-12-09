@@ -2,6 +2,7 @@ import type { BaseModule } from '@app/core';
 import { AuthModule } from './auth/index.js';
 import { ConsentsModule } from './consents/index.js';
 import { HealthModule } from './health/index.js';
+import { PlansModule } from './plans/index.js';
 import { SettingsModule } from './settings/index.js';
 
 /** Every feature module, in load order. New modules are added here. */
@@ -10,4 +11,5 @@ export const createModules = (): BaseModule[] => [
   new SettingsModule(),
   new AuthModule(),
   new ConsentsModule(),
+  new PlansModule(),
 ];

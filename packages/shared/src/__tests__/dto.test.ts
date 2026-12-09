@@ -8,6 +8,7 @@ import {
   manualTradeSchema,
   paginationQuerySchema,
   passwordSchema,
+  planUpdateSchema,
   planUpsertSchema,
   registerSchema,
   riskSettingsSchema,
@@ -128,5 +129,12 @@ describe('plans', () => {
       allowedStyles: ['SCALP', 'DAY', 'SWING'],
     });
     expect(plan).toMatchObject({ code: 'PRO', intervalDays: 30, trialDays: 0, isActive: true });
+  });
+
+  it('updates only the fields sent, never the code', () => {
+    expect(planUpdateSchema.parse({ priceUsd: 59 })).toEqual({ priceUsd: '59' });
+    expect(planUpdateSchema.safeParse({}).success).toBe(false);
+    expect(planUpdateSchema.safeParse({ priceUsd: '-1' }).success).toBe(false);
+    expect(planUpdateSchema.parse({ code: 'X', maxSymbols: 7 })).toEqual({ maxSymbols: 7 });
   });
 });
