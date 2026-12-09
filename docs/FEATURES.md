@@ -19,7 +19,7 @@ Rules:
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
 | F-001 | Monorepo setup: pnpm workspaces, Turborepo, TS strict, ESLint, Prettier, Vitest, `.editorconfig`, `.env.example` | – | DONE | `pnpm install && pnpm build && pnpm test` pass on empty packages | Scaffolded core, shared, analysis-engine, backtester, broker-gateway (+ database stub). TS pinned to 6.0 for typescript-eslint. |
-| F-002 | Docker Compose for MySQL 8 + Redis 7 (dev) | F-001 | TODO | `docker compose up -d` gives working DB & Redis; documented in README | |
+| F-002 | Docker Compose for MySQL 8 + Redis 7 (dev) | F-001 | DONE | `docker compose up -d` gives working DB & Redis; documented in README | MySQL 8.4 (UTC, utf8mb4, shadow + test DBs), Redis 7.4 (noeviction). Verified healthy; Prisma schema pushes cleanly (27 tables). |
 | F-003 | `packages/core`: BaseController, BaseService, BaseRepository, BaseModule, BaseWorker, BaseGateway, AppError family, Config (zod env), Logger (pino + redaction), DI container (tsyringe) | F-001 | TODO | Unit tests for each base class; secrets redacted in logs | |
 | F-004 | `packages/database`: Prisma schema (already drafted), client singleton, first migration, seed (admin user, 3 plans, launch symbols) | F-002 | TODO | `pnpm db:migrate && pnpm db:seed` works | Schema in `packages/database/prisma/schema.prisma` |
 | F-005 | `packages/shared`: enums, zod DTOs, API response types | F-001 | TODO | Imported by api and web without build errors | |
