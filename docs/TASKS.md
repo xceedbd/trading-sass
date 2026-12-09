@@ -17,6 +17,32 @@ Template:
 
 ---
 
+## 2026-12-09 · F-027b · Backtest runs (queue, worker, admin API)
+- Status: DONE
+- What changed: core `QUEUE_NAMES.BACKTEST`, `IJobQueue` (`TOKENS.JobQueue`:
+  `BullJobQueue`, `RecordingJobQueue`, `NoJobQueue`), `BACKTEST_RUN_JOB` /
+  `backtestJobId`; shared `backtestCreateSchema` / `backtestListQuerySchema`;
+  migration `backtest_run_options` (`options`, `error` on `backtest_runs`);
+  worker `jobs/backtest` (`BacktestRunRepository`, `BacktestRunService`,
+  `BacktestWorker`, enabled with DATABASE_URL); API module `backtests`
+  (admin-only `/admin/backtests`). Seed engine configs now use the
+  `EngineConfig` shape `{ structure, zone, liquidity, range, signal }`.
+- Tests: worker 8 (service with fakes, failure modes, seed configs parse,
+  worker validation/registration, MySQL run end-to-end: DONE, +3.85R trade,
+  retry no-op); API 5 flows (queue + job id, get/list, trades decimals,
+  default active config, validation, admin-only); core job queue test.
+- Decisions: one job per run (`backtest:<runId>`); a run covers ≤ 366 days
+  and ≤ 20 symbols; candles loaded per style timeframe from
+  `from − lookback × TF × 2` (weekends/holidays) to `to`; unfilled
+  (expired) signals are stored too, with `entryTime` = signal time and
+  `meta.filled = false`. Engine/zod errors mark FAILED without retry; other
+  errors mark FAILED and rethrow so BullMQ retries (the retry clears trades).
+  Existing DBs seeded with the old flat engine params parse as engine
+  defaults (unknown keys ignored).
+- Follow-ups: long SCALP windows are slow (one engine run per M1–M5 bar);
+  progress reporting and the admin UI come with F-041.
+- PR / commit: F-027b PR
+
 ## 2026-12-09 · F-027 · Backtester package (replay, trade simulation, metrics)
 - Status: DONE (persistence, queue and admin runs split to F-027b)
 - What changed: `packages/backtester`: `CandleWindow` (candles closed at a

@@ -2,7 +2,9 @@ import 'reflect-metadata';
 import {
   FixedClock,
   LoggerFactory,
+  RecordingJobQueue,
   RecordingMailer,
+  type IJobQueue,
   type IMailer,
   type IPaymentGateway,
 } from '@app/core';
@@ -46,6 +48,8 @@ export interface TestAppOptions {
   redis?: Redis;
   mailer?: IMailer;
   paymentGateway?: IPaymentGateway;
+  /** Defaults to a fresh RecordingJobQueue. */
+  jobQueue?: IJobQueue;
 }
 
 /** Placeholder client: connects lazily, so tests that never query never need MySQL. */
@@ -62,6 +66,7 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
     prisma: options.prisma ?? idlePrisma,
     ...(options.redis === undefined ? {} : { redis: options.redis }),
     mailer: options.mailer ?? new RecordingMailer(),
+    jobQueue: options.jobQueue ?? new RecordingJobQueue(),
     ...(options.paymentGateway === undefined ? {} : { paymentGateway: options.paymentGateway }),
   });
   return AppFactory.create(container, createModules());

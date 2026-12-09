@@ -17,15 +17,10 @@ describe('seed data', () => {
     expect(names.length).toBeGreaterThanOrEqual(Math.max(...PLANS.map((p) => p.maxSymbols)));
   });
 
-  it('encodes the owner signal and trade-management rules in every engine config', () => {
+  it('encodes the owner signal rules in every engine config', () => {
     expect(ENGINE_CONFIGS.map((c) => c.style).sort()).toEqual(['DAY', 'SCALP', 'SWING']);
     for (const { params } of ENGINE_CONFIGS) {
-      expect(params).toMatchObject({
-        minConfluences: 3,
-        minRiskReward: 3,
-        partialCloseAtR: 2,
-        partialClosePct: 50,
-      });
+      expect(params).toMatchObject({ signal: { minConfluences: 3, minRiskReward: 3 } });
     }
   });
 

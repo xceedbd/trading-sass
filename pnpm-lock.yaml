@@ -169,6 +169,12 @@ importers:
 
   apps/worker:
     dependencies:
+      '@app/analysis-engine':
+        specifier: workspace:*
+        version: link:../../packages/analysis-engine
+      '@app/backtester':
+        specifier: workspace:*
+        version: link:../../packages/backtester
       '@app/billing':
         specifier: workspace:*
         version: link:../../packages/billing
@@ -187,6 +193,9 @@ importers:
       '@app/payment-gateway':
         specifier: workspace:*
         version: link:../../packages/payment-gateway
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       bullmq:
         specifier: ^6.7.13
         version: 6.7.13(ioredis@6.1.1)

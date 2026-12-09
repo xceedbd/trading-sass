@@ -757,8 +757,10 @@ model BacktestRun {
   symbols        Json
   fromDate       DateTime
   toDate         DateTime
-  status         String       @default("QUEUED") @db.VarChar(16)
-  metrics        Json? // winRate, expectancy, profitFactor, maxDD, trades
+  status         String       @default("QUEUED") @db.VarChar(16) // QUEUED | RUNNING | DONE | FAILED
+  options        Json? // costs (spreadPoints, commissionPoints), lookbackBars
+  metrics        Json? // winRate, expectancy, profitFactor, maxDD, trades (+ bySymbol)
+  error          String?      @db.Text
   createdBy      String?
   createdAt      DateTime     @default(now())
   finishedAt     DateTime?

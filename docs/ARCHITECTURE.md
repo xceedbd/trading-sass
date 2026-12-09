@@ -139,6 +139,7 @@ export class SignalService extends BaseService {
 | `signals` | `SignalService`, `SignalExplainer` (`ILlmClient` → `ClaudeClient`) | stores signals + AI text |
 | `trading` | `OrderService`, `RiskManager`, `PositionSizer`, `TradeManager`, `DailyLossGuard` | manual + auto |
 | `notifications` | `NotificationService`, `INotificationChannel` → `TelegramChannel`, `WebPushChannel` | user preferences |
+| `backtests` | `BacktestsService`, `BacktestsRepository`, `BacktestMapper` | admin `POST /admin/backtests` (QUEUED run + job `backtest:<runId>` on queue `backtest` via `IJobQueue`), `GET /admin/backtests`, `/:id`, `/:id/trades`. Worker `BacktestWorker` → `BacktestRunService` loads the engine config version + candles (lookback history ×2), runs `BacktestRunner` per symbol, stores metrics (+ `bySymbol`) and trades; retry clears the earlier attempt, DONE runs are skipped, bad config ⇒ FAILED without retry |
 | `admin` | `AdminService` | plans, users, symbols, engine parameters, audit view |
 | `audit` | `AuditLogService` | append-only log of sensitive actions |
 

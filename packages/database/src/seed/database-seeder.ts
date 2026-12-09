@@ -82,7 +82,7 @@ export class DatabaseSeeder {
           version: 1,
           params: config.params as Prisma.InputJsonValue,
           isActive: true,
-          notes: 'Initial defaults from docs/DETECTION_RULES.md',
+          notes: 'Initial defaults (EngineConfig defaults, docs/DETECTION_RULES.md)',
         },
       });
     }

@@ -10,6 +10,7 @@ export const TOKENS = {
   LlmClient: Symbol.for('app.LlmClient'),
   NotificationChannels: Symbol.for('app.NotificationChannels'),
   Mailer: Symbol.for('app.Mailer'),
+  JobQueue: Symbol.for('app.JobQueue'),
 } as const;
 
 export type Token = (typeof TOKENS)[keyof typeof TOKENS];

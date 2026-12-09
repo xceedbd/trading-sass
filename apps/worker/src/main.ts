@@ -1,8 +1,11 @@
 import 'reflect-metadata';
 import { LoggerFactory, QUEUE_NAMES, QueueProducer, SystemClock, WorkerRegistry } from '@app/core';
 import { DatabaseClient } from '@app/database';
+import { CandleRepository } from '@app/market-data';
 import { Redis } from 'ioredis';
 import { loadWorkerConfig } from './config/worker-env.js';
+import { BacktestRunRepository } from './jobs/backtest/backtest-run.repository.js';
+import { BacktestRunService } from './jobs/backtest/backtest-run.service.js';
 import { BillingWiring } from './jobs/billing/billing-wiring.js';
 import { BILLING_SWEEP_JOB } from './jobs/billing/billing.worker.js';
 import { createWorkers } from './jobs/index.js';
@@ -19,7 +22,7 @@ async function main(): Promise<void> {
 
   const databaseUrl = config.get('DATABASE_URL');
   const prisma = databaseUrl === undefined ? null : DatabaseClient.create({ url: databaseUrl });
-  if (prisma === null) logger.warn('DATABASE_URL not set: billing queue disabled');
+  if (prisma === null) logger.warn('DATABASE_URL not set: billing and backtest queues disabled');
   const billingSweeper =
     prisma === null
       ? undefined
@@ -39,11 +42,23 @@ async function main(): Promise<void> {
     );
   }
 
+  const clock = new SystemClock();
+  const backtests =
+    prisma === null
+      ? undefined
+      : new BacktestRunService(
+          logger,
+          clock,
+          new BacktestRunRepository(prisma),
+          new CandleRepository(prisma),
+        );
+
   const registry = new WorkerRegistry(
     createWorkers({
       logger,
-      clock: new SystemClock(),
+      clock,
       redis: connection,
+      ...(backtests === undefined ? {} : { backtests }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
     }),
