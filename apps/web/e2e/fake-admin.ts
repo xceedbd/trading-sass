@@ -33,6 +33,29 @@ export const adminUser = (id: string, email: string, over: Record<string, unknow
   ...over,
 });
 
+const AUDIT = [
+  {
+    id: 'cmaudit0000000000000000001',
+    action: 'KILL_SWITCH_ON',
+    entity: 'AppSetting',
+    entityId: 'AUTO_TRADING_KILL_SWITCH',
+    actor: { id: 'user_e2e', email: 'e2e@example.com' },
+    ip: '203.0.113.7',
+    meta: { reason: 'Broker outage' },
+    createdAt: '2026-12-09T11:00:00.000Z',
+  },
+  {
+    id: 'cmaudit0000000000000000002',
+    action: 'LOGIN',
+    entity: 'User',
+    entityId: 'cmuser00000000000000alice',
+    actor: { id: 'cmuser00000000000000alice', email: 'alice@example.com' },
+    ip: '198.51.100.4',
+    meta: { userAgent: 'Firefox', twoFactor: true },
+    createdAt: '2026-12-09T10:00:00.000Z',
+  },
+];
+
 const QUEUES = ['analysis', 'execution', 'notifications'];
 
 /** `/admin/overview`, `/admin/users*` and `/admin/queues/*` for the admin pages (F-040). */
@@ -47,6 +70,8 @@ export class FakeAdmin {
     }),
     adminUser('user_e2e', 'e2e@example.com', { role: 'ADMIN', subscription: null }),
   ];
+  /** Query strings of GET /admin/audit-logs. */
+  readonly auditQueries: Record<string, string>[] = [];
   /** Bodies of PUT /admin/users/:id/status. */
   readonly statusChanges: { id: string; body: unknown }[] = [];
 
@@ -60,6 +85,12 @@ export class FakeAdmin {
         (u) => u.email.includes(q) && (status === null || u.status === status),
       );
       return ok(items, { page: 1, pageSize: 20, total: items.length, totalPages: 1 });
+    }
+    if (path === '/admin/audit-logs' && method === 'GET') {
+      this.auditQueries.push(Object.fromEntries(query.entries()));
+      const action = query.get('action');
+      const items = AUDIT.filter((e) => action === null || e.action === action);
+      return ok(items, { page: 1, pageSize: 50, total: items.length, totalPages: 1 });
     }
     const failed = /^\/admin\/queues\/([^/]+)\/failed$/.exec(path);
     if (failed !== null && method === 'GET') {

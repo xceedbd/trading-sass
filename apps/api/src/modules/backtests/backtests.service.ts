@@ -20,6 +20,7 @@ import type {
 } from '@app/shared';
 import { BacktestMapper } from './backtest.mapper.js';
 import { BacktestsRepository } from './backtests.repository.js';
+import { AuditService } from '../audit/audit.service.js';
 
 /**
  * Admin backtest runs (F-027b): stores the request as a QUEUED run and puts
@@ -32,6 +33,7 @@ export class BacktestsService extends BaseService {
     @inject(TOKENS.Logger) logger: Logger,
     @inject(TOKENS.JobQueue) private readonly queue: IJobQueue,
     private readonly runs: BacktestsRepository,
+    private readonly audit: AuditService,
   ) {
     super(logger);
   }
@@ -71,6 +73,13 @@ export class BacktestsService extends BaseService {
       jobId: backtestJobId(run.id),
     });
     this.logger.info({ runId: run.id, style: dto.style, userId }, 'backtest queued');
+    await this.audit.record({
+      actorId: userId,
+      action: 'BACKTEST_START',
+      entity: 'BacktestRun',
+      entityId: run.id,
+      meta: { style: dto.style, engineConfigId: config.id, symbols: symbolIds.length },
+    });
     return this.get(run.id);
   }
 

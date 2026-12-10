@@ -16,6 +16,7 @@ import { UserRepository } from '../repositories/user.repository.js';
 import { AuthUserMapper } from './auth-user.mapper.js';
 import { PasswordHasher } from './password-hasher.js';
 import { Totp } from './totp.js';
+import { AuditService } from '../../audit/audit.service.js';
 
 /**
  * TOTP two-factor auth: setup (secret + QR link), enable with a first code,
@@ -32,6 +33,7 @@ export class TwoFactorService extends BaseService {
     private readonly box: SecretBox,
     private readonly users: UserRepository,
     private readonly hasher: PasswordHasher,
+    private readonly audit: AuditService,
   ) {
     super(logger);
     this.issuer = config.get('TOTP_ISSUER');
@@ -52,7 +54,14 @@ export class TwoFactorService extends BaseService {
     const step = Totp.verify(this.box.decrypt(user.twoFactorSecret), code, this.clock.now());
     if (step === null) throw new TwoFactorRequiredError('Invalid two-factor code');
     this.logger.info({ userId }, 'two-factor enabled');
-    return AuthUserMapper.toDto(await this.users.enableTwoFactor(user.id, step));
+    const updated = await this.users.enableTwoFactor(user.id, step);
+    await this.audit.record({
+      actorId: userId,
+      action: 'TWO_FACTOR_ON',
+      entity: 'User',
+      entityId: userId,
+    });
+    return AuthUserMapper.toDto(updated);
   }
 
   async disable(userId: string, code: string, password: string): Promise<AuthUser> {
@@ -63,7 +72,14 @@ export class TwoFactorService extends BaseService {
     }
     await this.check(user, code);
     this.logger.info({ userId }, 'two-factor disabled');
-    return AuthUserMapper.toDto(await this.users.disableTwoFactor(user.id));
+    const updated = await this.users.disableTwoFactor(user.id);
+    await this.audit.record({
+      actorId: userId,
+      action: 'TWO_FACTOR_OFF',
+      entity: 'User',
+      entityId: userId,
+    });
+    return AuthUserMapper.toDto(updated);
   }
 
   /** Login step for accounts with 2FA on. Each code works once. */

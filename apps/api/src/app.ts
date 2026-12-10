@@ -17,6 +17,7 @@ import { API_TOKENS } from './bootstrap/tokens.js';
 import type { ApiConfig } from './config/api-env.js';
 import { notFoundHandler } from './http/not-found.js';
 import { RateLimiterFactory } from './http/rate-limiter.js';
+import { RequestContext } from './http/request-context.js';
 import { RequestIdMiddleware } from './http/request-id.js';
 import { ApiDocs } from './openapi/openapi-registry.js';
 
@@ -69,6 +70,7 @@ export class AppFactory {
       }),
     );
     app.use(cookieParser());
+    app.use(RequestContext.middleware());
     app.use(
       API_PREFIX,
       RateLimiterFactory.create({

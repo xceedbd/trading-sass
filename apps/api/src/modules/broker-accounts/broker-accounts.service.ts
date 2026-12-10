@@ -24,6 +24,7 @@ import {
   BrokerUnavailableError,
 } from './broker-accounts.errors.js';
 import { BrokerAccountsRepository } from './broker-accounts.repository.js';
+import { AuditService } from '../audit/audit.service.js';
 
 export interface BrokerBox {
   gateway: IBrokerGateway | null;
@@ -53,6 +54,7 @@ export class BrokerAccountsService extends BaseService {
     @inject(TOKENS.Clock) private readonly clock: IClock,
     @inject(API_TOKENS.Broker) private readonly broker: BrokerBox,
     private readonly repo: BrokerAccountsRepository,
+    private readonly audit: AuditService,
   ) {
     super(logger);
   }
@@ -76,7 +78,15 @@ export class BrokerAccountsService extends BaseService {
 
     const row = live ? existing : await this.open(userId, dto, existing);
     try {
-      return await this.provision(gateway, row, dto);
+      const result = await this.provision(gateway, row, dto);
+      await this.audit.record({
+        actorId: userId,
+        action: 'BROKER_CONNECT',
+        entity: 'BrokerAccount',
+        entityId: row.id,
+        meta: { server: dto.server, login: dto.login, platform: dto.platform },
+      });
+      return result;
     } catch (error) {
       if (error instanceof BrokerAuthError || error instanceof BrokerServerNotFoundError) {
         // Nothing was created at the provider: drop the attempt so it doesn't count.
@@ -135,6 +145,13 @@ export class BrokerAccountsService extends BaseService {
       providerAccountId: null,
     });
     this.logger.info({ userId, brokerAccountId: account.id }, 'broker account removed');
+    await this.audit.record({
+      actorId: userId,
+      action: 'BROKER_REMOVE',
+      entity: 'BrokerAccount',
+      entityId: account.id,
+      meta: { server: account.server, login: account.login },
+    });
   }
 
   private async provision(

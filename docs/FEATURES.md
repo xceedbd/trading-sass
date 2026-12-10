@@ -89,7 +89,7 @@ Rules:
 |---|---|---|---|---|---|
 | F-040 | Admin dashboard (users, MRR, subs, signals, trades, failed jobs), user management | F-015, F-028 | DONE | Admin-only | API `/admin/overview`, `/admin/users` (search, detail, suspend/reactivate, audited), `/admin/queues/:queue/failed` via core `IQueueMonitor`; web `/admin`, `/admin/users` |
 | F-041 | Admin engine config editor (versioned) + backtest UI | F-027 | DONE | | API `/admin/engine-configs` (list, defaults, new immutable resolved version, activate; audited); web `/admin/engine`, `/admin/backtests`, `/admin/backtests/[id]` |
-| F-042 | Audit log everywhere sensitive + viewer | F-010 | TODO | | |
+| F-042 | Audit log everywhere sensitive + viewer | F-010 | DONE | | `AuditService.record` (module `audit`; IP from `RequestContext`); actions in shared `AUDIT_ACTIONS`; API `/admin/audit-logs`; web `/admin/audit` |
 | F-043 | Observability: metrics, health checks, alerting on queue lag/feed disconnect/failed orders | F-007 | TODO | | |
 | F-044 | Security review (OWASP checklist, dependency audit, secrets) | all | TODO | Report in docs | |
 | F-045 | Legal pages (Terms, Risk, Privacy) + geo-blocking enforcement | F-012 | TODO | | NEEDS_OWNER: lawyer-approved texts |

@@ -18,6 +18,7 @@ import { TradeMapper } from './trade.mapper.js';
 import { TradeAccounts } from './trade-accounts.js';
 import { IdempotencyKeyConflictError } from './trades.errors.js';
 import { TradesRepository } from './trades.repository.js';
+import { AuditService } from '../audit/audit.service.js';
 
 export interface PlaceResult {
   trade: TradeDto;
@@ -41,6 +42,7 @@ export class TradesService extends BaseService {
     private readonly repo: TradesRepository,
     private readonly signals: SignalsService,
     private readonly accounts: TradeAccounts,
+    private readonly audit: AuditService,
   ) {
     super(logger);
     this.placer = new OrderPlacer(this.logger, clock, new TradeStore(prisma));
@@ -95,6 +97,22 @@ export class TradesService extends BaseService {
       },
     });
     if (outcome.trade.userId !== caller.userId) throw new IdempotencyKeyConflictError();
+    if (outcome.status === 'placed') {
+      await this.audit.record({
+        actorId: caller.userId,
+        action: 'TRADE_PLACE',
+        entity: 'Trade',
+        entityId: outcome.trade.id,
+        meta: {
+          brokerAccountId: account.id,
+          symbol: brokerSymbol,
+          direction: dto.direction,
+          orderType: dto.orderType,
+          lot: dto.lot,
+          status: outcome.trade.status,
+        },
+      });
+    }
     return {
       trade: await this.get(caller.userId, outcome.trade.id),
       created: outcome.status === 'placed',
