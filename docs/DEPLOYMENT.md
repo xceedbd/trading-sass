@@ -55,6 +55,23 @@ Internet ─▶ Caddy :443 ─┬─▶ web    (Next.js, app domain)
    `TELEGRAM_WEBHOOK_SECRET`; set the NOWPayments IPN URL; sign in as admin and
    change the password; turn on 2FA.
 
+## Variant: server already runs nginx
+
+When ports 80/443 belong to an existing nginx (the owner's VPS, decided
+2026-12-10), skip Caddy and let nginx proxy to the containers:
+
+- `deploy/compose.nginx.yml` (use it with `-f compose.prod.yml -f compose.nginx.yml`)
+  does not start Caddy and publishes web on `127.0.0.1:3100` and api on
+  `127.0.0.1:4100`. Change them with `WEB_HOST_PORT` / `API_HOST_PORT`.
+- `deploy/nginx/trading-sass.conf` is the nginx site for
+  `trading.hrdesk.app` and `apitrading.hrdesk.app`, with WebSocket upgrade for
+  `/api/v1/live`. `certbot --nginx -d trading.hrdesk.app -d apitrading.hrdesk.app`
+  adds HTTPS and renewal.
+- `deploy/setup-env.sh <app domain> <api domain> <email>` writes `deploy/.env`
+  with fresh secrets (and refuses to overwrite an existing one).
+- The release workflow builds the web image for `https://apitrading.hrdesk.app/api/v1`
+  unless the `NEXT_PUBLIC_API_URL` repository variable says otherwise.
+
 ## Every release
 
 Merging to `main` builds new images. Then either the deploy job runs (if
