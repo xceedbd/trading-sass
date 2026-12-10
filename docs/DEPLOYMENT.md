@@ -86,12 +86,13 @@ images to Docker Hub and deploys over SSH. Trading SaaS joins that setup:
    `DEPLOY_PORT`. With these set, every merge to `main` pushes four images to
    Docker Hub and runs on the server: pull the trading-* services, run
    migrations, `up -d` them. Other apps in the file are not touched.
-2. **Compose:** paste `deploy/shared/docker-compose.trading.yml` into the
-   shared file (replace `YOUR_DOCKERHUB_USER`; it adds `trading-web` on
-   127.0.0.1:5180, `trading-api` on 127.0.0.1:5181, `trading-worker`,
-   `trading-migrate` and its own password-protected `trading-redis`).
+2. **Compose:** paste `deploy/shared/docker-compose.trading.yml` under
+   `services:` in the shared file (images `coderpappu/trading-sass-*`, env
+   `./trading.env`; it adds `trading-web` on 127.0.0.1:5180, `trading-api` on
+   127.0.0.1:5181, `trading-worker`, `trading-migrate` and its own
+   password-protected `trading-redis` with data in `./trading_redis`).
 3. **Settings + database:** from a checkout of `deploy/`, run
-   `OUT=<compose dir>/trading-sass.env MYSQL_HOST=<mysql service name> REDIS_HOST=trading-redis ./setup-env.sh trading.hrdesk.app apitrading.hrdesk.app <email>`.
+   `OUT=<compose dir>/trading.env MYSQL_HOST=db REDIS_HOST=trading-redis ./setup-env.sh trading.hrdesk.app apitrading.hrdesk.app <email>`.
    It also writes `trading-sass-create-db.sql` (database `trading_sass` and its
    own user `trading_sass`); run it once as MySQL root, then delete it.
 4. **HestiaCP:** copy `deploy/shared/hestia/trading-web.{tpl,stpl}` and
