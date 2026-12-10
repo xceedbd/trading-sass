@@ -1,0 +1,67 @@
+# Trading SaaS services to paste into the server's SHARED docker-compose file
+# (the one that already runs your other apps and MySQL). See
+# docs/DEPLOYMENT.md "Variant: shared compose file + HestiaCP".
+#
+# Before pasting, check three things:
+#   1. IMAGE: replace YOUR_DOCKERHUB_USER with your Docker Hub user/organisation.
+#   2. MySQL: your MySQL service must be in the same compose file (same
+#      network). DATABASE_URL in trading-sass.env uses its service name.
+#   3. Ports 5180 (web) and 5181 (api) must be free on the host
+#      (`ss -ltn | grep -E ':518[01]'` prints nothing). Change both here and in
+#      the HestiaCP templates if not.
+#
+# Settings live in trading-sass.env next to the compose file (create it with
+# deploy/setup-env.sh, see the docs).
+
+services:
+  trading-web:
+    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-web:latest
+    restart: unless-stopped
+    init: true
+    env_file: ./trading-sass.env
+    ports: ['127.0.0.1:5180:3000']
+    depends_on: [trading-api]
+
+  trading-api:
+    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-api:latest
+    restart: unless-stopped
+    init: true
+    env_file: ./trading-sass.env
+    ports: ['127.0.0.1:5181:4000']
+    depends_on: [trading-redis]
+
+  trading-worker:
+    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-worker:latest
+    restart: unless-stopped
+    init: true
+    env_file: ./trading-sass.env
+    stop_grace_period: 60s
+    depends_on: [trading-redis]
+
+  # One-off migrations: `docker compose run --rm trading-migrate`
+  trading-migrate:
+    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-migrate:latest
+    restart: 'no'
+    env_file: ./trading-sass.env
+    profiles: [tools]
+
+  # Own Redis for the job queues (BullMQ needs noeviction; not shared with other apps).
+  trading-redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    env_file: ./trading-sass.env
+    volumes:
+      - trading-redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+# Merge this into the existing top-level `volumes:` section of the shared file.
+volumes:
+  trading-redis-data:
