@@ -92,6 +92,6 @@ Rules:
 | F-042 | Audit log everywhere sensitive + viewer | F-010 | DONE | | `AuditService.record` (module `audit`; IP from `RequestContext`); actions in shared `AUDIT_ACTIONS`; API `/admin/audit-logs`; web `/admin/audit` |
 | F-043 | Observability: metrics, health checks, alerting on queue lag/feed disconnect/failed orders | F-007 | DONE | | Worker queue `monitoring` (`SystemMonitor`, every MONITOR_INTERVAL_MS) → Redis `monitor:report` + SYSTEM_ALERT to admins; API `/monitoring/status` (admin), `/monitoring/metrics` (Prometheus, METRICS_TOKEN); dashboard System health |
 | F-044 | Security review (OWASP checklist, dependency audit, secrets) | all | DONE | Report in docs | docs/SECURITY_REVIEW.md; ws/effect overrides, CI audit, credential limit on broker/auto-trading, web headers; open: per-account login lockout, nonce CSP |
-| F-045 | Legal pages (Terms, Risk, Privacy) + geo-blocking enforcement | F-012 | TODO | | NEEDS_OWNER: lawyer-approved texts |
-| F-046 | Production deployment (Docker images, CI/CD, backups, domains, SSL) | all | TODO | | |
+| F-045 | Legal pages (Terms, Risk, Privacy) + geo-blocking enforcement | F-012 | NEEDS_OWNER | | NEEDS_OWNER: lawyer-approved texts + target/blocked countries (question in TASKS.md 2026-12-10) |
+| F-046 | Production deployment (Docker images, CI/CD, backups, domains, SSL) | all | DONE | | Dockerfile (api/worker/web/migrate), deploy/compose.prod.yml + Caddy HTTPS, nightly backups, release workflow to GHCR; server, domains, secrets = owner steps in docs/DEPLOYMENT.md |
 | F-047 | Forward test on demo for ≥ 4 weeks; go-live checklist | F-038 | TODO | Stats reviewed by owner | |

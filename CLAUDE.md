@@ -137,7 +137,9 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm format            # prettier --write (format:check in CI)
 pnpm --filter @app/analysis-engine test
 pnpm --filter @app/web build && pnpm --filter @app/web e2e   # Playwright, API faked
+docker build --target api|worker|web|migrate -t trading-sass-<t> .   # production images
 ```
+Production: `deploy/compose.prod.yml` + `docs/DEPLOYMENT.md` (F-046).
 (Node ≥ 22.12, pnpm 10 via corepack. TypeScript pinned to ~6.0 until
 typescript-eslint supports TS 7. Created in F-001/F-004; keep this list in sync with `package.json`.)
 

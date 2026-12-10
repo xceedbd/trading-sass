@@ -1,0 +1,120 @@
+# Production stack for one VPS (F-046). See docs/DEPLOYMENT.md.
+#   cd deploy && cp .env.production.example .env && edit .env
+#   docker compose -f compose.prod.yml pull
+#   docker compose -f compose.prod.yml run --rm migrate
+#   docker compose -f compose.prod.yml up -d
+name: trading-sass-prod
+
+x-app: &app
+  restart: unless-stopped
+  init: true
+  env_file: .env
+  depends_on:
+    mysql: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  logging:
+    driver: json-file
+    options: { max-size: '20m', max-file: '5' }
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web, api]
+
+  web:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-ghcr.io/xceedbd}/trading-sass-web:${IMAGE_TAG:-latest}
+    depends_on: [api]
+
+  api:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-ghcr.io/xceedbd}/trading-sass-api:${IMAGE_TAG:-latest}
+
+  worker:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-ghcr.io/xceedbd}/trading-sass-worker:${IMAGE_TAG:-latest}
+    stop_grace_period: 60s
+
+  # One-off: `docker compose -f compose.prod.yml run --rm migrate`
+  migrate:
+    <<: *app
+    image: ${IMAGE_REGISTRY:-ghcr.io/xceedbd}/trading-sass-migrate:${IMAGE_TAG:-latest}
+    restart: 'no'
+    profiles: [tools]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-trading_sass}
+      MYSQL_USER: ${MYSQL_USER:-trading}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # AOF persistence; noeviction is required by BullMQ. Password-protected.
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  # Nightly gzip'd mysqldump into ./backups (keeps BACKUP_KEEP_DAYS). Copy that
+  # folder off the server too (see docs/DEPLOYMENT.md).
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    entrypoint: ['/bin/bash', '/backup/backup-loop.sh']
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-trading_sass}
+      MYSQL_USER: ${MYSQL_USER:-trading}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: UTC
+    volumes:
+      - ./backup:/backup:ro
+      - ./backups:/backups
+    depends_on:
+      mysql: { condition: service_healthy }
+
+volumes:
+  mysql-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
