@@ -1,8 +1,5 @@
-import { BaseModule, TOKENS, type DependencyContainer } from '@app/core';
+import { BaseModule, type DependencyContainer } from '@app/core';
 import type { Router } from 'express';
-import type { Redis } from 'ioredis';
-import { API_TOKENS } from '../../bootstrap/tokens.js';
-import type { ApiConfig } from '../../config/api-env.js';
 import { RateLimiterFactory } from '../../http/rate-limiter.js';
 import { ApiDocs } from '../../openapi/openapi-registry.js';
 import { AuthController } from './auth.controller.js';
@@ -53,15 +50,7 @@ export class AuthModule extends BaseModule {
   }
 
   override routes(container: DependencyContainer): Router {
-    const config = container.resolve<ApiConfig>(TOKENS.Config);
-    const limiter = RateLimiterFactory.create({
-      windowMs: config.get('AUTH_RATE_LIMIT_WINDOW_MS'),
-      limit: config.get('AUTH_RATE_LIMIT_MAX'),
-      redis: container.isRegistered(API_TOKENS.Redis)
-        ? container.resolve<Redis>(API_TOKENS.Redis)
-        : undefined,
-      prefix: 'rl:auth:',
-    });
+    const limiter = RateLimiterFactory.credentials(container);
     return buildAuthRoutes(
       container.resolve(AuthController),
       container.resolve(TwoFactorController),

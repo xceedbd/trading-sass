@@ -94,6 +94,8 @@ docs/                   spec, architecture, rules, tracker, task log
     `SecretBox` (resolve it from the container; key = `ENCRYPTION_KEY`).
     Admin-editable settings (`app_settings`) are read only through
     `SettingsService` (typed, zod-checked, with defaults).
+    Routes that check a password or a 2FA code add
+    `RateLimiterFactory.credentials(container)` (one shared strict limit).
     Sensitive actions (security, money, trading, admin changes) call
     `AuditService.record(...)` (`modules/audit/audit.service.js`; add the
     action to shared `AUDIT_ACTIONS`); never put secrets in `meta`.

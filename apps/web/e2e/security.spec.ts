@@ -51,3 +51,14 @@ test('turning two-factor off needs the password and a code', async ({ page }) =>
     password: 'correct-horse',
   });
 });
+
+test('every page is served with the security headers (F-044)', async ({ page }) => {
+  await new FakeApi().install(page);
+  const res = await page.goto('/login');
+  const headers = res?.headers() ?? {};
+  expect(headers['x-frame-options']).toBe('DENY');
+  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(headers['x-powered-by']).toBeUndefined();
+});

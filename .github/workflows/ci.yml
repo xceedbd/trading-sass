@@ -56,6 +56,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Dependency audit
+        # Fails on high/critical advisories (F-044). Fix with an upgrade or a
+        # pnpm override in package.json; see docs/SECURITY_REVIEW.md.
+        run: pnpm audit --audit-level=high
+
       - name: Format
         run: pnpm format:check
 
