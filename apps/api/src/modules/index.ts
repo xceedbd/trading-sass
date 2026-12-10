@@ -5,6 +5,7 @@ import { BacktestsModule } from './backtests/index.js';
 import { BillingModule } from './billing/index.js';
 import { BrokerAccountsModule } from './broker-accounts/index.js';
 import { ConsentsModule } from './consents/index.js';
+import { EngineConfigsModule } from './engine-configs/index.js';
 import { HealthModule } from './health/index.js';
 import { NotificationsModule } from './notifications/index.js';
 import { PlansModule } from './plans/index.js';
@@ -31,5 +32,6 @@ export const createModules = (): BaseModule[] => [
   new TradesModule(),
   new NotificationsModule(),
   new BacktestsModule(),
+  new EngineConfigsModule(),
   new AdminModule(),
 ];

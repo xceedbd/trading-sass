@@ -3,6 +3,7 @@ import { FakeNotifications } from './fake-notifications';
 import { FakeSignals } from './fake-signals';
 import { FakeAccounts, GOOD_CODE } from './fake-accounts';
 import { FakeAdmin } from './fake-admin';
+import { FakeEngine } from './fake-engine';
 import { FakeTrades } from './fake-trades';
 
 type Reply = [number, unknown];
@@ -74,6 +75,7 @@ export class FakeApi {
   readonly trades = new FakeTrades();
   readonly accounts = new FakeAccounts(() => this.trades.accounts);
   readonly admin = new FakeAdmin();
+  readonly engine = new FakeEngine();
   private readonly symbols: FakeSymbol[] = [
     {
       id: 'sym_xau',
@@ -182,6 +184,8 @@ export class FakeApi {
 
     const admin = this.symbolsAdmin(method, path, body);
     if (admin !== null) return admin;
+    const engine = this.engine.respond(method, path, body);
+    if (engine !== null) return engine;
     const adminPages = this.admin.respond(method, path, body, query);
     if (adminPages !== null) return adminPages;
 

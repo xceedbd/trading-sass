@@ -17,6 +17,30 @@ Template:
 
 ---
 
+## 2026-12-10 · F-041 · Engine settings editor + backtest pages
+- Status: DONE
+- What changed: `EngineConfig.toParams()` (+ `EngineParams` type) in
+  analysis-engine; shared `EngineConfigDto`, create/list schemas, and
+  `BacktestRunDto`/`BacktestTradeDto` moved from the API to shared; API module
+  `engine-configs` (API now depends on `@app/analysis-engine`); web
+  `EngineApi`, pages `/admin/engine` (versions per style, view settings, copy
+  to a new version in a JSON editor, activate with a second click),
+  `/admin/backtests` (start form, runs list polling while queued/running),
+  `/admin/backtests/[id]` (metrics + trades); admin nav gained Engine and
+  Backtests.
+- Tests: engine 1 (toParams round trip); API 6 (admin-only, defaults keep the
+  floors, save resolved version + activate leaves one active + audit, floors /
+  bias weights / unknown group refused, 404); E2E 2. Full suite, build and 28
+  E2E green.
+- Decisions: versions are immutable and stored fully resolved; activation
+  re-checks the stored params with the current engine; the editor is raw JSON
+  (every value is still checked server-side by the same parser live analysis
+  uses); API tests only activate SCALP so other suites reading the DAY config
+  are unaffected.
+- Follow-ups: per-field form editor if the owner prefers it to JSON; compare
+  two backtest runs side by side.
+- PR / commit: see PR "F-041: Engine config editor + backtest UI"
+
 ## 2026-12-10 · F-040 · Admin dashboard + user management
 - Status: DONE
 - What changed: core `IQueueMonitor` (`BullQueueMonitor`, `StaticQueueMonitor`,

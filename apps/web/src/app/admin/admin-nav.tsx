@@ -4,6 +4,8 @@ const LINKS = [
   { href: '/admin', label: 'Dashboard' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/symbols', label: 'Symbols' },
+  { href: '/admin/engine', label: 'Engine' },
+  { href: '/admin/backtests', label: 'Backtests' },
 ] as const;
 
 /** Links between the admin pages. */

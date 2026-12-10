@@ -1,10 +1,10 @@
 import { SIGNAL_RULES, TRADE_MANAGEMENT, TRADING_STYLES, type TradingStyle } from '@app/shared';
 import { z } from 'zod';
 import { EngineError } from '../core/errors.js';
-import { LiquidityConfig } from './liquidity-config.js';
-import { RangeConfig } from './range-config.js';
-import { StructureConfig } from './structure-config.js';
-import { ZoneConfig } from './zone-config.js';
+import { LiquidityConfig, type LiquidityParams } from './liquidity-config.js';
+import { RangeConfig, type RangeParams } from './range-config.js';
+import { StructureConfig, type StructureParams } from './structure-config.js';
+import { ZoneConfig, type ZoneParams } from './zone-config.js';
 
 /**
  * Signal parameters (DETECTION_RULES §11). The owner's rules are floors:
@@ -49,6 +49,15 @@ export const engineConfigSchema = z.object({
 });
 
 export type EngineConfigInput = z.input<typeof engineConfigSchema>;
+
+/** The full, resolved parameter set of one config (stored as `EngineConfig.params`). */
+export interface EngineParams {
+  structure: StructureParams;
+  zone: ZoneParams;
+  liquidity: LiquidityParams;
+  range: RangeParams;
+  signal: SignalParams;
+}
 
 /**
  * One versioned engine configuration for a trading style (the `EngineConfig`
@@ -99,6 +108,17 @@ export class EngineConfig {
 
   static defaults(style: TradingStyle): EngineConfig {
     return EngineConfig.parse({ style });
+  }
+
+  /** Every parameter with defaults filled in: what this config actually runs with. */
+  toParams(): EngineParams {
+    return {
+      structure: this.structure.params,
+      zone: this.zone.params,
+      liquidity: this.liquidity.params,
+      range: this.range.params,
+      signal: this.signal,
+    };
   }
 
   get expiryMinutes(): number {

@@ -110,3 +110,28 @@ describe('RiskRewardCalculator', () => {
     });
   });
 });
+
+describe('EngineConfig.toParams', () => {
+  it('gives every resolved parameter and round-trips to the same config', () => {
+    const config = EngineConfig.parse({
+      style: 'SCALP',
+      params: { signal: { minConfluences: 4 }, structure: { atrPeriod: 21 } },
+    });
+    const params = config.toParams();
+    expect(params.signal.minConfluences).toBe(4);
+    expect(params.signal.minRiskReward).toBe(3);
+    expect(params.structure.atrPeriod).toBe(21);
+    expect(Object.keys(params).sort()).toEqual([
+      'liquidity',
+      'range',
+      'signal',
+      'structure',
+      'zone',
+    ]);
+    const again = EngineConfig.parse({
+      style: 'SCALP',
+      params: JSON.parse(JSON.stringify(params)),
+    });
+    expect(again.toParams()).toEqual(params);
+  });
+});
