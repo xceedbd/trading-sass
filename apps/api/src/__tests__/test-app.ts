@@ -3,6 +3,8 @@ import {
   FixedClock,
   LoggerFactory,
   RecordingJobQueue,
+  StaticQueueMonitor,
+  type IQueueMonitor,
   RecordingMailer,
   type IJobQueue,
   type IMailer,
@@ -52,6 +54,8 @@ export interface TestAppOptions {
   paymentGateway?: IPaymentGateway;
   /** Defaults to a fresh RecordingJobQueue. */
   jobQueue?: IJobQueue;
+  /** Defaults to an empty StaticQueueMonitor. */
+  queueMonitor?: IQueueMonitor;
   telegramFetch?: typeof fetch;
   brokerGateway?: IBrokerGateway | null;
   /** Logger for tests that inspect log output (default: silent). */
@@ -73,6 +77,7 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
     ...(options.redis === undefined ? {} : { redis: options.redis }),
     mailer: options.mailer ?? new RecordingMailer(),
     jobQueue: options.jobQueue ?? new RecordingJobQueue(),
+    queueMonitor: options.queueMonitor ?? new StaticQueueMonitor(),
     ...(options.paymentGateway === undefined ? {} : { paymentGateway: options.paymentGateway }),
     ...(options.telegramFetch === undefined ? {} : { telegramFetch: options.telegramFetch }),
     brokerGateway: options.brokerGateway ?? null,

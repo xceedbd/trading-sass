@@ -53,7 +53,7 @@ export function SiteHeader() {
                 Billing
               </Link>
               {state.user.role === 'ADMIN' && (
-                <Link href="/admin/symbols" className="text-text-muted hover:text-text">
+                <Link href="/admin" className="text-text-muted hover:text-text">
                   Admin
                 </Link>
               )}

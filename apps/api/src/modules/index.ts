@@ -1,4 +1,5 @@
 import type { BaseModule } from '@app/core';
+import { AdminModule } from './admin/index.js';
 import { AuthModule } from './auth/index.js';
 import { BacktestsModule } from './backtests/index.js';
 import { BillingModule } from './billing/index.js';
@@ -30,4 +31,5 @@ export const createModules = (): BaseModule[] => [
   new TradesModule(),
   new NotificationsModule(),
   new BacktestsModule(),
+  new AdminModule(),
 ];

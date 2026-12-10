@@ -9,6 +9,9 @@ import {
   TOKENS,
   type DependencyContainer,
   BullJobQueue,
+  BullQueueMonitor,
+  StaticQueueMonitor,
+  type IQueueMonitor,
   NoJobQueue,
   type IClock,
   type IJobQueue,
@@ -39,6 +42,8 @@ export interface ApiContainerDeps {
   paymentGateway?: IPaymentGateway;
   /** Defaults to BullMQ on `redis`; without Redis every enqueue fails. */
   jobQueue?: IJobQueue;
+  /** Defaults to BullMQ on `redis`; without Redis the dashboard shows empty queues. */
+  queueMonitor?: IQueueMonitor;
   /** Test seam for the Telegram Bot API (used when TELEGRAM_BOT_TOKEN is set). */
   telegramFetch?: typeof fetch;
   /** Defaults to MetaApi when METAAPI_TOKEN is set; `null` turns broker connections off. */
@@ -75,6 +80,11 @@ export class ApiContainer {
     container.registerInstance(
       TOKENS.JobQueue,
       deps.jobQueue ?? (deps.redis === undefined ? new NoJobQueue() : new BullJobQueue(deps.redis)),
+    );
+    container.registerInstance(
+      TOKENS.QueueMonitor,
+      deps.queueMonitor ??
+        (deps.redis === undefined ? new StaticQueueMonitor() : new BullQueueMonitor(deps.redis)),
     );
 
     const botToken = config.get('TELEGRAM_BOT_TOKEN');

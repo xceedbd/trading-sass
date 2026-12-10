@@ -2,6 +2,7 @@ import { SessionManager } from '../auth/session-manager';
 import { LiveClient } from '../live/live-client';
 import { publicConfig } from '../config';
 import type { ApiClientOptions } from './api-client';
+import { AdminApi } from './admin-api';
 import { AuthApi } from './auth-api';
 import { BillingApi } from './billing-api';
 import { BrokerAccountsApi } from './broker-accounts-api';
@@ -15,6 +16,7 @@ import { SignalsApi } from './signals-api';
 import { SymbolsApi } from './symbols-api';
 import { TradesApi } from './trades-api';
 
+export * from './admin-api';
 export * from './api-client';
 export * from './auth-api';
 export * from './billing-api';
@@ -52,6 +54,7 @@ export const api = {
   brokerAccounts: new BrokerAccountsApi(options),
   trades: new TradesApi(options),
   risk: new RiskApi(options),
+  admin: new AdminApi(options),
 } as const;
 
 session.attach(api.auth);

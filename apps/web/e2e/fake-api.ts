@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { FakeNotifications } from './fake-notifications';
 import { FakeSignals } from './fake-signals';
 import { FakeAccounts, GOOD_CODE } from './fake-accounts';
+import { FakeAdmin } from './fake-admin';
 import { FakeTrades } from './fake-trades';
 
 type Reply = [number, unknown];
@@ -72,6 +73,7 @@ export class FakeApi {
   readonly signals = new FakeSignals();
   readonly trades = new FakeTrades();
   readonly accounts = new FakeAccounts(() => this.trades.accounts);
+  readonly admin = new FakeAdmin();
   private readonly symbols: FakeSymbol[] = [
     {
       id: 'sym_xau',
@@ -127,10 +129,17 @@ export class FakeApi {
       await route.fulfill({ status: 204, headers: cors });
       return;
     }
-    const path = new URL(request.url()).pathname.replace(/^\/api\/v1/, '');
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/v1/, '');
     const body: unknown = request.postDataJSON() ?? null;
     this.requests.push({ method: request.method(), path, body });
-    const [status, payload] = this.respond(request.method(), path, body, request.headers());
+    const [status, payload] = this.respond(
+      request.method(),
+      path,
+      body,
+      request.headers(),
+      url.searchParams,
+    );
     await route.fulfill({
       status,
       headers: { ...cors, 'content-type': 'application/json' },
@@ -143,6 +152,7 @@ export class FakeApi {
     path: string,
     body: unknown,
     headers: Record<string, string>,
+    query: URLSearchParams,
   ): [number, unknown] {
     const ok = (data: unknown, status = 200): [number, unknown] => [
       status,
@@ -172,6 +182,8 @@ export class FakeApi {
 
     const admin = this.symbolsAdmin(method, path, body);
     if (admin !== null) return admin;
+    const adminPages = this.admin.respond(method, path, body, query);
+    if (adminPages !== null) return adminPages;
 
     if (path === '/me/symbols') return this.mySymbolsResponse(method, body);
     const signals = this.signals.respond(method, path);

@@ -87,7 +87,7 @@ Rules:
 
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
-| F-040 | Admin dashboard (users, MRR, subs, signals, trades, failed jobs), user management | F-015, F-028 | TODO | Admin-only | |
+| F-040 | Admin dashboard (users, MRR, subs, signals, trades, failed jobs), user management | F-015, F-028 | DONE | Admin-only | API `/admin/overview`, `/admin/users` (search, detail, suspend/reactivate, audited), `/admin/queues/:queue/failed` via core `IQueueMonitor`; web `/admin`, `/admin/users` |
 | F-041 | Admin engine config editor (versioned) + backtest UI | F-027 | TODO | | |
 | F-042 | Audit log everywhere sensitive + viewer | F-010 | TODO | | |
 | F-043 | Observability: metrics, health checks, alerting on queue lag/feed disconnect/failed orders | F-007 | TODO | | |
