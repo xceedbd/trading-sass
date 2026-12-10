@@ -1,67 +1,74 @@
-# Trading SaaS services to paste into the server's SHARED docker-compose file
-# (the one that already runs your other apps and MySQL). See
+# Trading SaaS services to paste into the server's SHARED docker-compose.yml
+# (next to hr-backend, hisab-api, ... and the `db` MySQL service). See
 # docs/DEPLOYMENT.md "Variant: shared compose file + HestiaCP".
 #
-# Before pasting, check three things:
-#   1. IMAGE: replace YOUR_DOCKERHUB_USER with your Docker Hub user/organisation.
-#   2. MySQL: your MySQL service must be in the same compose file (same
-#      network). DATABASE_URL in trading-sass.env uses its service name.
-#   3. Ports 5180 (web) and 5181 (api) must be free on the host
-#      (`ss -ltn | grep -E ':518[01]'` prints nothing). Change both here and in
-#      the HestiaCP templates if not.
-#
-# Settings live in trading-sass.env next to the compose file (create it with
-# deploy/setup-env.sh, see the docs).
+# - Images: private on GitHub's registry (ghcr.io/xceedbd), built by the
+#   release workflow on every push to main. The server logs in once with
+#   `docker login ghcr.io`. To use Docker Hub instead, set the DOCKERHUB_*
+#   secrets in GitHub and change the image names to <dockerhub user>/trading-sass-*.
+# - Settings: ./trading.env next to docker-compose.yml (create it with
+#   deploy/setup-env.sh; DATABASE_URL points at the `db` service).
+# - Ports 5180 (web) and 5181 (api) must be free on the host:
+#   `ss -ltn | grep -E ':518[01]'` prints nothing. If not, change them here
+#   and in the HestiaCP templates.
 
-services:
-  trading-web:
-    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-web:latest
-    restart: unless-stopped
-    init: true
-    env_file: ./trading-sass.env
-    ports: ['127.0.0.1:5180:3000']
-    depends_on: [trading-api]
+trading-web:
+  image: ghcr.io/xceedbd/trading-sass-web:latest
+  container_name: trading-web
+  restart: always
+  init: true
+  env_file:
+    - ./trading.env
+  ports:
+    - '127.0.0.1:5180:3000'
+  depends_on:
+    - trading-api
 
-  trading-api:
-    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-api:latest
-    restart: unless-stopped
-    init: true
-    env_file: ./trading-sass.env
-    ports: ['127.0.0.1:5181:4000']
-    depends_on: [trading-redis]
+trading-api:
+  image: ghcr.io/xceedbd/trading-sass-api:latest
+  container_name: trading-api
+  restart: always
+  init: true
+  env_file:
+    - ./trading.env
+  ports:
+    - '127.0.0.1:5181:4000'
+  depends_on:
+    - db
+    - trading-redis
 
-  trading-worker:
-    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-worker:latest
-    restart: unless-stopped
-    init: true
-    env_file: ./trading-sass.env
-    stop_grace_period: 60s
-    depends_on: [trading-redis]
+trading-worker:
+  image: ghcr.io/xceedbd/trading-sass-worker:latest
+  container_name: trading-worker
+  restart: always
+  init: true
+  env_file:
+    - ./trading.env
+  stop_grace_period: 60s
+  depends_on:
+    - db
+    - trading-redis
 
-  # One-off migrations: `docker compose run --rm trading-migrate`
-  trading-migrate:
-    image: docker.io/YOUR_DOCKERHUB_USER/trading-sass-migrate:latest
-    restart: 'no'
-    env_file: ./trading-sass.env
-    profiles: [tools]
+# One-off migrations: `docker compose run --rm trading-migrate`
+trading-migrate:
+  image: ghcr.io/xceedbd/trading-sass-migrate:latest
+  restart: 'no'
+  env_file:
+    - ./trading.env
+  depends_on:
+    - db
+  profiles: [tools]
 
-  # Own Redis for the job queues (BullMQ needs noeviction; not shared with other apps).
-  trading-redis:
-    image: redis:7.4-alpine
-    restart: unless-stopped
-    command:
-      - sh
-      - -c
-      - exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
-    env_file: ./trading-sass.env
-    volumes:
-      - trading-redis-data:/data
-    healthcheck:
-      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
-      interval: 10s
-      timeout: 3s
-      retries: 20
-
-# Merge this into the existing top-level `volumes:` section of the shared file.
-volumes:
-  trading-redis-data:
+# Own Redis for the job queues (BullMQ needs noeviction; not shared with other apps).
+trading-redis:
+  image: redis:7.4-alpine
+  container_name: trading-redis
+  restart: always
+  command:
+    - sh
+    - -c
+    - exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+  env_file:
+    - ./trading.env
+  volumes:
+    - ./trading_redis:/data
