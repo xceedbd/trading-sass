@@ -20,7 +20,7 @@ Internet ─▶ Caddy :443 ─┬─▶ web    (Next.js, app domain)
 | `deploy/Caddyfile` | HTTPS for `APP_DOMAIN` and `API_DOMAIN`; WebSockets pass through. |
 | `deploy/.env.production.example` | Every production setting, with comments. |
 | `deploy/backup/*.sh` | Nightly `mysqldump` (gzip, keeps 14 days) and a restore script. |
-| `.github/workflows/release.yml` | Builds the four images on each push to `main` and pushes them to GHCR (`ghcr.io/xceedbd/trading-sass-<target>:<sha>` and `:latest`). PRs that touch the images only build them. Optional deploy job over SSH. |
+| `.github/workflows/release.yml` | Builds the four images on each push to `main` and pushes them to Docker Hub when `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` secrets exist, otherwise to GHCR (`trading-sass-<target>:<sha>` and `:latest`). PRs that touch the images only build them. Optional deploy job over SSH. |
 
 ## Owner checklist (one time)
 
@@ -71,6 +71,40 @@ When ports 80/443 belong to an existing nginx (the owner's VPS, decided
   with fresh secrets (and refuses to overwrite an existing one).
 - The release workflow builds the web image for `https://apitrading.hrdesk.app/api/v1`
   unless the `NEXT_PUBLIC_API_URL` repository variable says otherwise.
+
+## Variant: shared compose file + HestiaCP (the owner's VPS)
+
+The owner's VPS runs several apps from one shared `docker-compose.yml`, with
+MySQL already in Docker, and HestiaCP manages nginx + Let's Encrypt. CI builds
+images to Docker Hub and deploys over SSH. Trading SaaS joins that setup:
+
+1. **GitHub secrets** (repository → Settings → Secrets and variables → Actions):
+   `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (a Docker Hub access token),
+   `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. **Variables:** `DEPLOY_HOST`,
+   `DEPLOY_USER`, `DEPLOY_DIR` (folder of the shared compose file),
+   `DEPLOY_COMPOSE_FILE` (its file name, e.g. `docker-compose.yml`), optional
+   `DEPLOY_PORT`. With these set, every merge to `main` pushes four images to
+   Docker Hub and runs on the server: pull the trading-* services, run
+   migrations, `up -d` them. Other apps in the file are not touched.
+2. **Compose:** paste `deploy/shared/docker-compose.trading.yml` into the
+   shared file (replace `YOUR_DOCKERHUB_USER`; it adds `trading-web` on
+   127.0.0.1:5180, `trading-api` on 127.0.0.1:5181, `trading-worker`,
+   `trading-migrate` and its own password-protected `trading-redis`).
+3. **Settings + database:** from a checkout of `deploy/`, run
+   `OUT=<compose dir>/trading-sass.env MYSQL_HOST=<mysql service name> REDIS_HOST=trading-redis ./setup-env.sh trading.hrdesk.app apitrading.hrdesk.app <email>`.
+   It also writes `trading-sass-create-db.sql` (database `trading_sass` and its
+   own user `trading_sass`); run it once as MySQL root, then delete it.
+4. **HestiaCP:** copy `deploy/shared/hestia/trading-web.{tpl,stpl}` and
+   `trading-api.{tpl,stpl}` to `/usr/local/hestia/data/templates/web/nginx/`.
+   In the panel, add the two web domains, set NGINX proxy template
+   `trading-web` (app domain) and `trading-api` (API domain), and enable
+   Let's Encrypt.
+5. **First start:** `docker compose run --rm trading-migrate`, then
+   `docker compose run --rm trading-migrate prisma db seed` (prints the admin
+   password once), then `docker compose up -d trading-redis trading-api trading-worker trading-web`.
+
+Backups in this variant come from the owner's existing MySQL backup routine;
+`deploy/backup/backup.sh` can also be run against the shared MySQL.
 
 ## Every release
 

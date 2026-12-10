@@ -1,5 +1,7 @@
 # Production images (F-046). See docs/DEPLOYMENT.md.
-# - push to main: build api/worker/web/migrate, push to GHCR as :<sha> and :latest
+# - push to main: build api/worker/web/migrate, push as :<sha> and :latest to
+#   Docker Hub (when the DOCKERHUB_USERNAME + DOCKERHUB_TOKEN secrets are set)
+#   or else to GHCR
 # - PR touching the images: build only (no push), to catch Dockerfile breakage
 # - deploy job: runs only when the DEPLOY_HOST repository variable is set
 name: Release
@@ -23,9 +25,6 @@ permissions:
   contents: read
   packages: write
 
-env:
-  REGISTRY: ghcr.io/${{ github.repository_owner }}
-
 jobs:
   images:
     name: Build images
@@ -38,18 +37,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-
       - name: Build${{ github.event_name != 'pull_request' && ' and push' || '' }}
         env:
           TARGET: ${{ matrix.target }}
           PUSH: ${{ github.event_name != 'pull_request' }}
-          # Inlined into the web bundle at build time; set the repository variable.
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Inlined into the web bundle at build time.
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://apitrading.hrdesk.app/api/v1' }}
         run: |
-          image="${REGISTRY}/trading-sass-${TARGET}"
+          if [ -n "$DOCKERHUB_USERNAME" ]; then
+            registry="docker.io/${DOCKERHUB_USERNAME}"
+            [ "$PUSH" = "true" ] && echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          else
+            registry="ghcr.io/${GITHUB_REPOSITORY_OWNER}"
+            [ "$PUSH" = "true" ] && echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          fi
+          image="${registry}/trading-sass-${TARGET}"
           docker buildx create --use --driver docker-container >/dev/null
           args=(--target "$TARGET" --build-arg "NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}"
                 --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
@@ -74,15 +79,26 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           HOST: ${{ vars.DEPLOY_HOST }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
           USER_NAME: ${{ vars.DEPLOY_USER || 'deploy' }}
           DIR: ${{ vars.DEPLOY_DIR || '/opt/trading-sass/deploy' }}
+          # Set to the server's shared compose file (e.g. docker-compose.yml) when
+          # the trading-* services live in it (deploy/shared). Empty = standalone stack.
+          SHARED_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/id_deploy "${USER_NAME}@${HOST}" \
-            "cd '${DIR}' && sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=${GITHUB_SHA}/' .env \
-             && docker compose -f compose.prod.yml pull \
-             && docker compose -f compose.prod.yml run --rm migrate \
-             && docker compose -f compose.prod.yml up -d --remove-orphans \
-             && docker image prune -f"
+          if [ -n "$SHARED_FILE" ]; then
+            c="docker compose -f '${SHARED_FILE}'"
+            script="cd '${DIR}' && ${c} pull trading-web trading-api trading-worker trading-migrate \
+              && ${c} run --rm trading-migrate \
+              && ${c} up -d trading-redis trading-api trading-worker trading-web \
+              && docker image prune -f"
+          else
+            c="docker compose -f compose.prod.yml"
+            script="cd '${DIR}' && sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=${GITHUB_SHA}/' .env \
+              && ${c} pull && ${c} run --rm migrate && ${c} up -d --remove-orphans \
+              && docker image prune -f"
+          fi
+          ssh -p "$PORT" -i ~/.ssh/id_deploy "${USER_NAME}@${HOST}" "$script"
