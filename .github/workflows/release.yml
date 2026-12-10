@@ -47,7 +47,7 @@ jobs:
           TARGET: ${{ matrix.target }}
           PUSH: ${{ github.event_name != 'pull_request' }}
           # Inlined into the web bundle at build time; set the repository variable.
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://apitrading.hrdesk.app/api/v1' }}
         run: |
           image="${REGISTRY}/trading-sass-${TARGET}"
           docker buildx create --use --driver docker-container >/dev/null
