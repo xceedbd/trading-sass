@@ -1,0 +1,16 @@
+# Automatic HTTPS (Let's Encrypt) for both domains (F-046).
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	# Socket.IO (/api/v1/live) upgrades to WebSocket through the same proxy.
+	reverse_proxy api:4000
+}

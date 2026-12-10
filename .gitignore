@@ -2,6 +2,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
 dist/
 .next/
 .turbo/
@@ -11,3 +12,6 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+
+# Production backups written by deploy/compose.prod.yml
+deploy/backups/

@@ -17,6 +17,36 @@ Template:
 
 ---
 
+## 2026-12-10 · F-046 · Production deployment
+- Status: DONE (code); go-live steps are owner actions
+- What changed: root `Dockerfile` (targets api, worker, web, migrate; non-root;
+  `pnpm deploy --legacy` trees; Next standalone; optional `--secret id=ca`
+  for TLS-inspecting proxies), `.dockerignore`; `deploy/compose.prod.yml`
+  (project `trading-sass-prod`: Caddy, web, api, worker, migrate profile,
+  MySQL, Redis with password, backup), `deploy/Caddyfile`,
+  `deploy/.env.production.example`, `deploy/backup/{backup,backup-loop,restore}.sh`;
+  `.github/workflows/release.yml` (GHCR images on main, build-only on PRs,
+  optional SSH deploy when `DEPLOY_HOST` is set); `docs/DEPLOYMENT.md`.
+- Tests: built all four images; full stack run locally with `.localhost`
+  domains: migrate + seed on a fresh DB, admin login over HTTPS (Secure,
+  SameSite=Strict cookie), web headers, worker jobs, backup dump. Repo
+  lint/typecheck/test unchanged.
+- Decisions: one VPS + Docker Compose + Caddy recommended (owner asked on a
+  decision card 2026-12-10); no tini/apt in images (Compose `init: true`);
+  migrations run as a one-off `migrate` container before `up -d`; plain
+  `docker buildx` in CI instead of third-party actions.
+- Follow-ups: owner picks host + domains, sets GitHub variable
+  `NEXT_PUBLIC_API_URL`, fills `deploy/.env`; off-server copy of backups.
+- PR / commit: see PR "F-046: Production deployment"
+
+## 2026-12-10 · F-045 · Legal pages + geo-blocking (NEEDS_OWNER)
+- Status: BLOCKED on owner
+- Questions: (1) Please provide lawyer-approved Terms of Service, Risk
+  Disclosure and Privacy Policy texts. (2) Which country is the company
+  registered in, and which countries must be blocked from signing up or
+  trading (SPEC §7 Q2)?
+- PR / commit: none
+
 ## 2026-12-10 · F-044 · Security review
 - Status: DONE
 - What changed: report `docs/SECURITY_REVIEW.md` (OWASP Top 10 checklist,

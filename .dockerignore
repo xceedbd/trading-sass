@@ -1,0 +1,15 @@
+# Keep the build context small and free of secrets (F-046).
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/src/generated
+.git
+.env
+.env.*
+!.env.example
+docs
+*.log

@@ -560,13 +560,18 @@ off) ⇒ EXPIRED.
 
 ## 8. Reliability & operations
 
-- Docker Compose for local dev (MySQL, Redis); production: containers on a
-  VPS/cloud (api ×2, worker ×N, web on Vercel or a container).
+- Docker Compose for local dev (MySQL, Redis). Production (F-046, see
+  `docs/DEPLOYMENT.md`): one multi-stage `Dockerfile` (targets api, worker,
+  web, migrate) pushed to GHCR by `.github/workflows/release.yml`;
+  `deploy/compose.prod.yml` runs Caddy (automatic HTTPS) + web + api + worker
+  + MySQL + Redis + a nightly backup service on one VPS. Scale later by
+  running more api/worker containers or moving to managed MySQL/Redis.
 - Health checks, structured logs (pino) → log store, metrics + alerts
   (queue lag, failed orders, feed disconnects).
 - Workers are idempotent and retry with backoff; dead-letter queue reviewed in
   admin.
-- Daily MySQL backups; migrations via `prisma migrate deploy` in CI/CD.
+- Daily MySQL backups (`deploy/backup`); migrations via the `migrate` image
+  (`prisma migrate deploy`) before each release starts.
 - Time: everything in **UTC**; "trading day" for daily loss limit = broker
   server day (configurable).
 
