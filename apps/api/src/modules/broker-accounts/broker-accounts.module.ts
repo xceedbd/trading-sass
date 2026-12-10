@@ -1,6 +1,7 @@
 import { BaseModule, type DependencyContainer } from '@app/core';
 import type { Router } from 'express';
 import { AutoTradingService } from './auto-trading.service.js';
+import { RateLimiterFactory } from '../../http/rate-limiter.js';
 import { ApiDocs } from '../../openapi/openapi-registry.js';
 import { AuthGuard } from '../auth/index.js';
 import { BrokerAccountsController } from './broker-accounts.controller.js';
@@ -26,6 +27,7 @@ export class BrokerAccountsModule extends BaseModule {
     return buildBrokerAccountsRoutes(
       container.resolve(BrokerAccountsController),
       container.resolve(AuthGuard),
+      RateLimiterFactory.credentials(container),
     );
   }
 }

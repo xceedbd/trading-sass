@@ -17,6 +17,23 @@ Template:
 
 ---
 
+## 2026-12-10 · F-044 · Security review
+- Status: DONE
+- What changed: report `docs/SECURITY_REVIEW.md` (OWASP Top 10 checklist,
+  findings S-1..S-9); root `pnpm.overrides` for `ws` and `effect` (2 high
+  advisories); CI step `pnpm audit --audit-level=high`;
+  `RateLimiterFactory.credentials()` shared by auth routes and now
+  `POST /broker-accounts` + `PUT /broker-accounts/:id/auto-trading`; security
+  headers in `apps/web/next.config.ts`.
+- Tests: API `credential-limit.test.ts` (2); E2E security headers (1). Full
+  suite, build and E2E green.
+- Decisions: one credential limiter per app (same counter for login, 2FA,
+  broker password, auto-trading code); no strict script CSP yet (needs Next
+  nonces, do at deploy); 15-min stateless access tokens accepted for launch.
+- Follow-ups: per-email login lockout (S-7) and nonce CSP (S-8) before launch;
+  optional token revocation list (S-6).
+- PR / commit: see PR "F-044: Security review"
+
 ## 2026-12-10 · F-043 · Observability: health, metrics, alerts
 - Status: DONE
 - What changed: core `MonitorStore`/`MonitorReport`/`HEARTBEAT_KEY`,
