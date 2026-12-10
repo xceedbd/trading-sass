@@ -21,3 +21,4 @@ export * from './repository/index.js';
 export * from './service/index.js';
 export * from './time/index.js';
 export * from './worker/index.js';
+export * from './monitoring/index.js';

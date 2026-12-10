@@ -19,6 +19,7 @@ import {
   type IMarketFeed,
 } from './market-data/market-data.worker.js';
 import { HeartbeatWorker } from './system/heartbeat.worker.js';
+import { MonitoringWorker, type ISystemMonitor } from './monitoring/monitoring.worker.js';
 import {
   TradeManagementWorker,
   type ITradeSweeper,
@@ -47,6 +48,8 @@ export interface WorkerDeps {
   execution?: IAutoTrader;
   /** Present when DATABASE_URL and METAAPI_TOKEN are set. */
   tradeManagement?: ITradeSweeper;
+  /** Always present in production (checks without a database are skipped). */
+  monitor?: ISystemMonitor;
 }
 
 /** Every worker in the system. New workers (market data, execution...) are added here. */
@@ -78,4 +81,5 @@ export const createWorkers = (deps: WorkerDeps): IManagedWorker[] => [
   ...(deps.tradeManagement === undefined
     ? []
     : [new TradeManagementWorker(deps.logger, deps.tradeManagement)]),
+  ...(deps.monitor === undefined ? [] : [new MonitoringWorker(deps.logger, deps.monitor)]),
 ];

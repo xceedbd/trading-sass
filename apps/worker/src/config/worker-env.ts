@@ -39,6 +39,13 @@ export const workerEnvSchema = baseEnvSchema.extend({
     .transform((v) => v === 'true'),
   /** Trade manager (F-038): how often broker positions are synced and the 1:2 rule applied. */
   TRADE_SYNC_INTERVAL_MS: z.coerce.number().int().min(2_000).default(10_000),
+  /** System monitor (F-043): how often checks run, and when they alert admins. */
+  MONITOR_INTERVAL_MS: z.coerce.number().int().min(5_000).default(60_000),
+  QUEUE_LAG_ALERT_MS: z.coerce.number().int().min(1_000).default(120_000),
+  FEED_STALE_ALERT_MS: z.coerce.number().int().min(60_000).default(300_000),
+  FAILED_ORDERS_ALERT: z.coerce.number().int().min(1).default(3),
+  FAILED_ORDERS_WINDOW_MS: z.coerce.number().int().min(60_000).default(900_000),
+  ALERT_COOLDOWN_MS: z.coerce.number().int().min(60_000).default(1_800_000),
   /** Feed broker server time minus UTC in minutes (whole hours); sets D1/W1/MN1 boundaries. */
   FEED_SERVER_OFFSET_MINUTES: z.coerce
     .number()

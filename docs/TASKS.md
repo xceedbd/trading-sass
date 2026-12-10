@@ -17,6 +17,29 @@ Template:
 
 ---
 
+## 2026-12-10 · F-043 · Observability: health, metrics, alerts
+- Status: DONE
+- What changed: core `MonitorStore`/`MonitorReport`/`HEARTBEAT_KEY`,
+  `MarketHours`, `QUEUE_NAMES.MONITORING`, `QueueCounts.oldestWaitingMs`;
+  notifications type `SYSTEM_ALERT`; worker `jobs/monitoring`
+  (`SystemChecks`, `SystemMonitor`, `MonitoringRepository`,
+  `MonitoringWorker`, wiring, scheduled in `main.ts`) + env vars
+  (MONITOR_INTERVAL_MS, QUEUE_LAG_ALERT_MS, FEED_STALE_ALERT_MS,
+  FAILED_ORDERS_ALERT, FAILED_ORDERS_WINDOW_MS, ALERT_COOLDOWN_MS); API module
+  `monitoring` (`/monitoring/status`, `/monitoring/metrics` with
+  METRICS_TOKEN); web dashboard "System health".
+- Tests: notifications 1; worker 10 (market hours, each check, report stored,
+  alert/cooldown/recovery, a throwing check, repository on MySQL); API 6
+  (metrics off/401/200 content, status admin-only, dead worker + stopped
+  monitor, no Redis). Full suite, build, 30 E2E green.
+- Decisions: Prometheus text written by hand (no new dependency); alerts reuse
+  the Notifier so admins get them on their own Telegram/push; weekend feed
+  silence is not an alert; the API checks heartbeat/report age itself so a
+  dead worker shows even though the worker writes the report.
+- Follow-ups: hook a real Prometheus/Grafana or uptime service at deploy time
+  (F-046); tune thresholds after the demo forward test (F-047).
+- PR / commit: see PR "F-043: Observability"
+
 ## 2026-12-10 · F-042 · Audit log everywhere sensitive + viewer
 - Status: DONE
 - What changed: API module `audit` (`AuditService.record`, `AuditRepository`,

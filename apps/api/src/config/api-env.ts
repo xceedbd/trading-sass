@@ -37,6 +37,8 @@ export const apiEnvSchema = baseEnvSchema.extend({
   ENCRYPTION_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/, 'Use 64 hex characters'),
   /** Name shown in authenticator apps. */
   TOTP_ISSUER: z.string().min(1).max(40).default('Trading SaaS'),
+  /** Bearer token for GET /monitoring/metrics (Prometheus). Unset: the endpoint is off (404). */
+  METRICS_TOKEN: z.string().min(16).optional(),
   /** `Secure` flag on the refresh cookie; defaults to on in production. */
   COOKIE_SECURE: z
     .enum(['true', 'false'])

@@ -1,8 +1,15 @@
-import { BaseWorker, QUEUE_NAMES, type IClock, type Logger, type WorkerJob } from '@app/core';
+import {
+  BaseWorker,
+  HEARTBEAT_KEY,
+  QUEUE_NAMES,
+  type IClock,
+  type Logger,
+  type WorkerJob,
+} from '@app/core';
 import { z } from 'zod';
 
 export const HEARTBEAT_JOB = 'heartbeat';
-export const HEARTBEAT_KEY = 'worker:heartbeat';
+export { HEARTBEAT_KEY };
 
 const heartbeatSchema = z.object({ sentAt: z.iso.datetime().optional() });
 export type HeartbeatJob = z.output<typeof heartbeatSchema>;

@@ -8,6 +8,8 @@ export const NOTIFICATION_TYPES = [
   'TRADE_CLOSED',
   'RISK_HALT',
   'BILLING',
+  /** Admins only: monitoring alerts (F-043). Can't be turned off; ignores quiet hours. */
+  'SYSTEM_ALERT',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -34,7 +36,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   quietHours: null,
 };
 
-const EVENT_PREF: Record<NotificationType, keyof Preferences> = {
+const EVENT_PREF: Partial<Record<NotificationType, keyof Preferences>> = {
   SIGNAL_NEW: 'onNewSignal',
   TRADE_OPENED: 'onTradeOpened',
   TRADE_CLOSED: 'onTradeClosed',
@@ -43,7 +45,7 @@ const EVENT_PREF: Record<NotificationType, keyof Preferences> = {
 };
 
 /** Alerts that still go out during quiet hours (auto trading stopped). */
-const URGENT: ReadonlySet<NotificationType> = new Set(['RISK_HALT']);
+const URGENT: ReadonlySet<NotificationType> = new Set(['RISK_HALT', 'SYSTEM_ALERT']);
 
 export interface Reachability {
   hasTelegram: boolean;
@@ -64,7 +66,8 @@ export class NotificationPolicy {
     reach: Reachability,
     now: Date,
   ): ChannelDecision {
-    if (prefs[EVENT_PREF[type]] !== true) return { channels: [], muted: 'event_off' };
+    const pref = EVENT_PREF[type];
+    if (pref !== undefined && prefs[pref] !== true) return { channels: [], muted: 'event_off' };
     if (!URGENT.has(type) && QuietHours.isQuiet(now, QuietHours.parse(prefs.quietHours))) {
       return { channels: [], muted: 'quiet_hours' };
     }

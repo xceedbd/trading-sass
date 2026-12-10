@@ -1,7 +1,7 @@
 'use client';
 
-import type { AdminOverviewDto, QueueCountsDto } from '@app/shared';
-import { Alert, Badge, Button, Card, Spinner } from '@app/ui';
+import type { AdminOverviewDto, QueueCountsDto, SystemCheckStatus } from '@app/shared';
+import { Alert, Badge, Button, Card, Spinner, type BadgeTone } from '@app/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RequireAuth } from '@/components/require-auth';
@@ -47,6 +47,7 @@ function Overview() {
           rejected today.
         </Alert>
       )}
+      <SystemHealth />
       <Plans data={data} />
       <Queues queues={data.queues} />
     </div>
@@ -196,5 +197,65 @@ function FailedJobs({ queue }: { queue: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const CHECK_TONE: Record<SystemCheckStatus, BadgeTone> = {
+  ok: 'success',
+  warn: 'warning',
+  fail: 'danger',
+  skipped: 'neutral',
+};
+const CHECK_LABEL: Record<SystemCheckStatus, string> = {
+  ok: 'OK',
+  warn: 'Warning',
+  fail: 'Failing',
+  skipped: 'Skipped',
+};
+
+/** Live system health from the worker's monitor (F-043). */
+function SystemHealth() {
+  const { data, isPending, isError, error } = useQuery({
+    queryKey: ['admin', 'system'],
+    queryFn: () => api.admin.systemStatus(),
+    refetchInterval: 30_000,
+  });
+  return (
+    <section className="flex flex-col gap-3" aria-label="System health">
+      <div className="flex items-center gap-3">
+        <h2 className="text-lg font-semibold">System health</h2>
+        {data !== undefined && (
+          <span data-testid="system-status">
+            <Badge tone={CHECK_TONE[data.status]}>{CHECK_LABEL[data.status]}</Badge>
+          </span>
+        )}
+      </div>
+      {isPending ? (
+        <Spinner label="Loading system health" />
+      ) : isError ? (
+        <Alert tone="error">{errorMessage(error)}</Alert>
+      ) : (
+        <Card className="p-0">
+          <ul className="divide-y divide-border text-sm">
+            {data.checks.map((c) => (
+              <li
+                key={c.name}
+                className="flex items-center gap-3 px-4 py-3"
+                data-testid={`check-${c.name}`}
+              >
+                <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
+                <span className="font-mono text-xs">{c.name}</span>
+                <span className="text-text-muted">{c.message}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-border px-4 py-2 text-xs text-text-muted">
+            Last check{' '}
+            {data.checkedAt === null ? 'never' : new Date(data.checkedAt).toLocaleTimeString()}.
+            Failing checks alert admins on Telegram, push and in the app.
+          </p>
+        </Card>
+      )}
+    </section>
   );
 }

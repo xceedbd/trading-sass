@@ -7,6 +7,8 @@ export interface QueueCounts {
   active: number;
   delayed: number;
   failed: number;
+  /** Age of the oldest waiting job in ms (null when nothing waits). */
+  oldestWaitingMs: number | null;
 }
 
 /** A failed job without its data (payloads may hold ids or text we don't show). */
@@ -20,7 +22,8 @@ export interface FailedJobInfo {
 
 /** Read-only view of the BullMQ queues for the admin dashboard (F-040). */
 export interface IQueueMonitor {
-  counts(): Promise<QueueCounts[]>;
+  /** `now` is used for `oldestWaitingMs`. */
+  counts(now?: Date): Promise<QueueCounts[]>;
   /** Newest failed jobs of one queue. */
   failed(queue: QueueName, limit: number): Promise<FailedJobInfo[]>;
 }
@@ -32,11 +35,18 @@ export class BullQueueMonitor implements IQueueMonitor {
 
   constructor(private readonly connection: ConnectionOptions) {}
 
-  async counts(): Promise<QueueCounts[]> {
+  async counts(now: Date = new Date()): Promise<QueueCounts[]> {
     return Promise.all(
       ALL_QUEUE_NAMES.map(async (queue) => {
-        const c = await this.queue(queue).getJobCounts('waiting', 'active', 'delayed', 'failed');
+        const q = this.queue(queue);
+        const [c, oldest] = await Promise.all([
+          q.getJobCounts('waiting', 'active', 'delayed', 'failed'),
+          q.getJobs(['wait'], 0, 0, true),
+        ]);
+        const first = oldest[0];
         return {
+          oldestWaitingMs:
+            first === undefined ? null : Math.max(0, now.getTime() - first.timestamp),
           queue,
           waiting: c['waiting'] ?? 0,
           active: c['active'] ?? 0,
@@ -81,10 +91,17 @@ export class StaticQueueMonitor implements IQueueMonitor {
     } = {},
   ) {}
 
-  counts(): Promise<QueueCounts[]> {
+  counts(_now?: Date): Promise<QueueCounts[]> {
     return Promise.resolve(
       this.data.counts ??
-        ALL_QUEUE_NAMES.map((queue) => ({ queue, waiting: 0, active: 0, delayed: 0, failed: 0 })),
+        ALL_QUEUE_NAMES.map((queue) => ({
+          queue,
+          waiting: 0,
+          active: 0,
+          delayed: 0,
+          failed: 0,
+          oldestWaitingMs: null,
+        })),
     );
   }
 

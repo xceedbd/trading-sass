@@ -27,6 +27,8 @@ import { DispatchWiring } from './jobs/dispatch/dispatch-wiring.js';
 import { DispatchScheduler, SignalListeners } from './jobs/dispatch/dispatch.worker.js';
 import { ExecutionWiring } from './jobs/execution/execution-wiring.js';
 import { createWorkers } from './jobs/index.js';
+import { MONITOR_JOB } from './jobs/monitoring/monitoring.worker.js';
+import { MonitoringWiring } from './jobs/monitoring/monitoring-wiring.js';
 import { MarketDataWiring, QueueBackfillScheduler } from './jobs/market-data/market-data-wiring.js';
 import { MARKET_POLL_JOB } from './jobs/market-data/market-data.worker.js';
 import { HEARTBEAT_JOB } from './jobs/system/heartbeat.worker.js';
@@ -136,6 +138,8 @@ async function main(): Promise<void> {
           execution === undefined ? null : ExecutionWiring.scheduler(prisma, jobQueue),
         );
 
+  const monitoring = MonitoringWiring.monitor(config, logger, clock, connection, prisma, jobQueue);
+
   const registry = new WorkerRegistry(
     createWorkers({
       logger,
@@ -152,6 +156,7 @@ async function main(): Promise<void> {
       ...(tradeManagement === undefined ? {} : { tradeManagement }),
       ...(billingSweeper === undefined ? {} : { billingSweeper }),
       ...(marketData === undefined ? {} : { marketData }),
+      monitor: monitoring.monitor,
     }),
     logger,
   );
@@ -192,6 +197,15 @@ async function main(): Promise<void> {
     );
   }
 
+  const monitorQueue = new QueueProducer(QUEUE_NAMES.MONITORING, connection);
+  if (started.includes(QUEUE_NAMES.MONITORING)) {
+    await monitorQueue.schedule(
+      'system-monitor',
+      { every: config.get('MONITOR_INTERVAL_MS') },
+      { name: MONITOR_JOB, data: {} },
+    );
+  }
+
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
     setTimeout(() => process.exit(1), 30_000).unref();
@@ -203,6 +217,8 @@ async function main(): Promise<void> {
           billing.close(),
           marketDataQueue.close(),
           tradeQueue.close(),
+          monitorQueue.close(),
+          monitoring.close(),
           jobQueue.close(),
         ]),
       )

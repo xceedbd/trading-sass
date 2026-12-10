@@ -4,6 +4,7 @@ import {
   LoggerFactory,
   RecordingJobQueue,
   StaticQueueMonitor,
+  type MonitorStore,
   type IQueueMonitor,
   RecordingMailer,
   type IJobQueue,
@@ -56,6 +57,8 @@ export interface TestAppOptions {
   jobQueue?: IJobQueue;
   /** Defaults to an empty StaticQueueMonitor. */
   queueMonitor?: IQueueMonitor;
+  /** Monitoring data (heartbeat + report); default: none. */
+  monitorStore?: MonitorStore | null;
   telegramFetch?: typeof fetch;
   brokerGateway?: IBrokerGateway | null;
   /** Logger for tests that inspect log output (default: silent). */
@@ -78,6 +81,7 @@ export function buildTestApp(options: TestAppOptions = {}): Express {
     mailer: options.mailer ?? new RecordingMailer(),
     jobQueue: options.jobQueue ?? new RecordingJobQueue(),
     queueMonitor: options.queueMonitor ?? new StaticQueueMonitor(),
+    monitorStore: options.monitorStore ?? null,
     ...(options.paymentGateway === undefined ? {} : { paymentGateway: options.paymentGateway }),
     ...(options.telegramFetch === undefined ? {} : { telegramFetch: options.telegramFetch }),
     brokerGateway: options.brokerGateway ?? null,

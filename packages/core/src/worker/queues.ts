@@ -10,6 +10,7 @@ export const QUEUE_NAMES = {
   BILLING: 'billing',
   BACKTEST: 'backtest',
   EXPLANATION: 'explanation',
+  MONITORING: 'monitoring',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];

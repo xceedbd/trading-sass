@@ -76,6 +76,22 @@ export class FakeAdmin {
   readonly statusChanges: { id: string; body: unknown }[] = [];
 
   respond(method: string, path: string, body: unknown, query: URLSearchParams): Reply | null {
+    if (path === '/monitoring/status' && method === 'GET') {
+      return ok({
+        status: 'fail',
+        workerHeartbeatAt: '2026-12-09T11:59:00.000Z',
+        checkedAt: '2026-12-09T11:59:30.000Z',
+        checks: [
+          { name: 'worker-heartbeat', status: 'ok', message: 'Worker is alive', value: 1000 },
+          {
+            name: 'feed',
+            status: 'fail',
+            message: 'No new candles for XAUUSD',
+            value: 600000,
+          },
+        ],
+      });
+    }
     if (!path.startsWith('/admin/')) return null;
     if (path === '/admin/overview' && method === 'GET') return ok(this.overview());
     if (path === '/admin/users' && method === 'GET') {
@@ -150,6 +166,7 @@ export class FakeAdmin {
         active: 0,
         delayed: 0,
         failed: queue === 'execution' ? 1 : 0,
+        oldestWaitingMs: null,
       })),
     };
   }

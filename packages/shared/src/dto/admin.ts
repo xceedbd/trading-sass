@@ -13,6 +13,8 @@ export interface QueueCountsDto {
   active: number;
   delayed: number;
   failed: number;
+  /** Age of the oldest waiting job in ms (null when nothing waits). */
+  oldestWaitingMs: number | null;
 }
 
 export interface FailedJobDto {
@@ -43,6 +45,19 @@ export interface AdminOverviewDto {
   signals: { last24h: number; last7d: number; open: number };
   trades: { open: number; openedToday: number; closedToday: number; failedToday: number };
   queues: QueueCountsDto[];
+}
+
+export type SystemCheckStatus = 'ok' | 'warn' | 'fail' | 'skipped';
+
+/** Live system health for admins (F-043). */
+export interface SystemStatusDto {
+  /** Worst status of all checks (skipped ignored). */
+  status: SystemCheckStatus;
+  /** Last worker heartbeat; null = no worker seen recently. */
+  workerHeartbeatAt: string | null;
+  /** When the worker's monitor last ran; null = never / expired. */
+  checkedAt: string | null;
+  checks: { name: string; status: SystemCheckStatus; message: string; value: number | null }[];
 }
 
 export const adminUserListQuerySchema = paginationQuerySchema.extend({

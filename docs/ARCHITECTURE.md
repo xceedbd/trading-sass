@@ -144,6 +144,7 @@ export class SignalService extends BaseService {
 | `backtests` | `BacktestsService`, `BacktestsRepository`, `BacktestMapper` | admin `POST /admin/backtests` (QUEUED run + job `backtest:<runId>` on queue `backtest` via `IJobQueue`), `GET /admin/backtests`, `/:id`, `/:id/trades`. Worker `BacktestWorker` → `BacktestRunService` loads the engine config version + candles (lookback history ×2), runs `BacktestRunner` per symbol, stores metrics (+ `bySymbol`) and trades; retry clears the earlier attempt, DONE runs are skipped, bad config ⇒ FAILED without retry |
 | `engine-configs` | `EngineConfigsService`, `EngineConfigsRepository`, `EngineConfigMapper` | admin `GET /admin/engine-configs` (?style), `GET /defaults/:style`, `GET /:id`, `POST /` (new version = last + 1, checked with `EngineConfig.parse` from `@app/analysis-engine`, unknown top-level groups refused, stored **resolved** via `EngineConfig.toParams()` so later default changes never alter an old version; versions are never edited), `POST /:id/activate` (only active version of its style; live analysis picks it up on the next candle). Both writes audited (`ENGINE_CONFIG_CREATE` / `ENGINE_CONFIG_ACTIVATE`) |
 | `audit` | `AuditService`, `AuditRepository`; `RequestContext` (AsyncLocalStorage, `src/http/request-context.ts`) | `AuditService.record({ actorId, action, entity, entityId, meta })` from any service: IP defaults to the current request's, never secrets in `meta`, a failed write is logged and never fails the action. Actions = shared `AUDIT_ACTIONS` (LOGIN, PASSWORD_RESET, TWO_FACTOR_ON/OFF, BROKER_CONNECT/REMOVE, AUTO_TRADE_ON/OFF, RISK_SETTINGS_UPDATE, TRADE_PLACE, USER_SUSPEND/REACTIVATE, KILL_SWITCH_ON/OFF, PLAN_*, SYMBOL_*, INVOICE_MARK_PAID, ENGINE_CONFIG_*, BACKTEST_START). Writes that must commit with their change (suspend, engine configs, auto trading) stay inside their repository transaction. Admin `GET /admin/audit-logs` (action, actor id/email, entity, entityId, from/to; paginated) |
+| `monitoring` | `MonitoringService`, `MonitoringRepository` (Redis via core `MonitorStore`, `API_TOKENS.Monitor` box), `MetricsFormatter` | `GET /monitoring/status` (admin): worker report + live checks (worker heartbeat > 5 min ⇒ fail, report > 5 min old ⇒ fail), worst status; `GET /monitoring/metrics`: Prometheus text (queues incl. oldest waiting age, heartbeat age, check status 0/1/2), bearer `METRICS_TOKEN`, 404 when unset |
 | `admin` | `AdminService`, `AdminRepository`, `AdminMapper`; core `IQueueMonitor` (`TOKENS.QueueMonitor`: `BullQueueMonitor` on Redis, `StaticQueueMonitor` without Redis/in tests) | `GET /admin/overview` (users by status, subscriptions by status/plan, MRR = plan price × ACTIVE subs, signals, trades today in UTC, queue counts; Redis trouble ⇒ empty queue list, rest still shown), `GET /admin/users` (q = email/name, status, paginated), `GET /admin/users/:id`, `PUT /admin/users/:id/status` (SUSPENDED revokes every session + turns auto trading off in one transaction with an audit row; ACTIVE restores, or PENDING_VERIFICATION if the email was never verified; not yourself, not admins, not BANNED), `GET /admin/queues/:queue/failed` (no job data). Guards sit on each route because `/admin` is shared with `backtests`. Plans/symbols admin stay in their modules; engine params = F-041 |
 | `audit` | `AuditLogService` | append-only log of sensitive actions |
 
@@ -583,3 +584,17 @@ off) ⇒ EXPIRED.
 API-first (`/api/v1`, OpenAPI spec generated from zod), token auth already
 mobile-friendly, `packages/shared` types reused. React Native/Expo can reuse
 the `ApiClient` classes.
+
+### Monitoring (F-043)
+- Worker queue `monitoring` runs `SystemMonitor` every `MONITOR_INTERVAL_MS`
+  (60 s). Checks (pure rules in `SystemChecks`): worker heartbeat (Redis
+  `worker:heartbeat`, stale after 3 × `HEARTBEAT_INTERVAL_MS`), queue lag per
+  queue (oldest waiting job > `QUEUE_LAG_ALERT_MS`), feed (newest M1 candle of
+  any active symbol older than `FEED_STALE_ALERT_MS` while `MarketHours` says
+  open: closed Fri 20:00 – Sun 22:00 UTC; skipped without the feed), failed
+  orders (≥ `FAILED_ORDERS_ALERT` FAILED/REJECTED trades in
+  `FAILED_ORDERS_WINDOW_MS`). A check that throws is reported as failing.
+- The report goes to Redis `monitor:report` (core `MonitorStore`, TTL 5
+  intervals). A check that starts failing sends `SYSTEM_ALERT` to every active
+  admin (in-app + Telegram/push, ignores quiet hours, can't be muted), again
+  after `ALERT_COOLDOWN_MS`, and once more on recovery.
