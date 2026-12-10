@@ -107,6 +107,17 @@ images to Docker Hub and deploys over SSH. Trading SaaS joins that setup:
 Backups in this variant come from the owner's existing MySQL backup routine;
 `deploy/backup/backup.sh` can also be run against the shared MySQL.
 
+### Memory on a shared server
+
+The owner's VPS (8 GB) already ran at ~7.3 GB from other apps, and starting
+the trading stack pushed it out of memory (2026-12-10). The snippet now caps
+each service (`mem_limit` + `NODE_OPTIONS=--max-old-space-size`), about 1.2 GB
+total. Also add a swap file so a spike slows the server instead of freezing it:
+`fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile`
+and add `/swapfile none swap sw 0 0` to `/etc/fstab`. Start services one at a
+time (api, then web, then worker) and watch `free -h`. If memory is still
+short, upgrade the VPS or move an app off it.
+
 ## Every release
 
 Merging to `main` builds new images. Then either the deploy job runs (if

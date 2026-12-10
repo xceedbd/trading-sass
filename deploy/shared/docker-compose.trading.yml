@@ -11,10 +11,15 @@
 # - Ports 5180 (web) and 5181 (api) must be free on the host:
 #   `ss -ltn | grep -E ':518[01]'` prints nothing. If not, change them here
 #   and in the HestiaCP templates.
+# - Memory: the services are capped (about 1.2 GB together) so a spike can't
+#   starve the other apps on the server. Node's heap is capped below each limit.
 
 trading-web:
   image: ghcr.io/xceedbd/trading-sass-web:latest
   container_name: trading-web
+  mem_limit: 320m
+  environment:
+    NODE_OPTIONS: --max-old-space-size=192
   restart: always
   init: true
   env_file:
@@ -27,6 +32,9 @@ trading-web:
 trading-api:
   image: ghcr.io/xceedbd/trading-sass-api:latest
   container_name: trading-api
+  mem_limit: 448m
+  environment:
+    NODE_OPTIONS: --max-old-space-size=320
   restart: always
   init: true
   env_file:
@@ -40,6 +48,9 @@ trading-api:
 trading-worker:
   image: ghcr.io/xceedbd/trading-sass-worker:latest
   container_name: trading-worker
+  mem_limit: 448m
+  environment:
+    NODE_OPTIONS: --max-old-space-size=320
   restart: always
   init: true
   env_file:
@@ -55,6 +66,7 @@ trading-migrate:
   restart: 'no'
   env_file:
     - ./trading.env
+  mem_limit: 512m
   depends_on:
     - db
   profiles: [tools]
@@ -63,6 +75,7 @@ trading-migrate:
 trading-redis:
   image: redis:7.4-alpine
   container_name: trading-redis
+  mem_limit: 160m
   restart: always
   command:
     - sh
