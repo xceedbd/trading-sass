@@ -57,7 +57,7 @@ Rules:
 | F-025 | Engine: WyckoffDetector (accumulation/distribution approximation) | F-023 | NEEDS_OWNER | Fixture tests §10 | NEEDS_OWNER definitions; proposal + question in TASKS.md (2026-12-09) |
 | F-026 | Engine: ConfluenceScorer, ScenarioBuilder, RiskRewardCalculator, SignalBuilder, StylePipelines (Scalp/Day/Swing) with versioned EngineConfig | F-021..F-024 | DONE | ≥3 confluences & RR≥3 enforced; golden tests | `StylePipeline.for(config).run()`; Wyckoff/inducement confluences added with F-025/F-022b |
 | F-027 | Backtester package + admin backtest runs | F-026, F-019 | DONE | Same engine classes; metrics stored in BacktestRun | Pure `BacktestRunner` (replay, trade simulation, metrics); persistence + admin runs split to F-027b |
-| F-027b | Backtest runs: `backtest` queue + BacktestWorker (load candles, run, store BacktestRun/BacktestTrade), admin API to start/list/view runs | F-027, F-019 | DONE | Run stored with metrics + trades; idempotent job id per run | `/admin/backtests`; worker queue `backtest`; UI with F-041 |
+| F-027b | Backtest runs: `backtest` queue + BacktestWorker (load candles, run, store BacktestRun/BacktestTrade), admin API to start/list/view runs | F-027, F-019 | DONE | Run stored with metrics + trades; idempotent job id per run | `/admin/backtests`; worker queue `backtest`; UI in F-041 |
 
 ## Phase 3 – Signals & notifications
 
@@ -88,7 +88,7 @@ Rules:
 | ID | Feature | Depends on | Status | Acceptance criteria | Notes |
 |---|---|---|---|---|---|
 | F-040 | Admin dashboard (users, MRR, subs, signals, trades, failed jobs), user management | F-015, F-028 | DONE | Admin-only | API `/admin/overview`, `/admin/users` (search, detail, suspend/reactivate, audited), `/admin/queues/:queue/failed` via core `IQueueMonitor`; web `/admin`, `/admin/users` |
-| F-041 | Admin engine config editor (versioned) + backtest UI | F-027 | TODO | | |
+| F-041 | Admin engine config editor (versioned) + backtest UI | F-027 | DONE | | API `/admin/engine-configs` (list, defaults, new immutable resolved version, activate; audited); web `/admin/engine`, `/admin/backtests`, `/admin/backtests/[id]` |
 | F-042 | Audit log everywhere sensitive + viewer | F-010 | TODO | | |
 | F-043 | Observability: metrics, health checks, alerting on queue lag/feed disconnect/failed orders | F-007 | TODO | | |
 | F-044 | Security review (OWASP checklist, dependency audit, secrets) | all | TODO | Report in docs | |

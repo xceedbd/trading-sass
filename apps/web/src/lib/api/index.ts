@@ -7,6 +7,7 @@ import { AuthApi } from './auth-api';
 import { BillingApi } from './billing-api';
 import { BrokerAccountsApi } from './broker-accounts-api';
 import { ConsentsApi } from './consents-api';
+import { EngineApi } from './engine-api';
 import { HealthApi } from './health-api';
 import { MySymbolsApi } from './my-symbols-api';
 import { NotificationsApi } from './notifications-api';
@@ -22,6 +23,7 @@ export * from './auth-api';
 export * from './billing-api';
 export * from './broker-accounts-api';
 export * from './consents-api';
+export * from './engine-api';
 export * from './health-api';
 export * from './my-symbols-api';
 export * from './notifications-api';
@@ -55,6 +57,7 @@ export const api = {
   trades: new TradesApi(options),
   risk: new RiskApi(options),
   admin: new AdminApi(options),
+  engine: new EngineApi(options),
 } as const;
 
 session.attach(api.auth);

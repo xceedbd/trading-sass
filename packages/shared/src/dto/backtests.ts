@@ -39,3 +39,37 @@ export type BacktestListQuery = z.output<typeof backtestListQuerySchema>;
 
 export const BACKTEST_STATUSES = ['QUEUED', 'RUNNING', 'DONE', 'FAILED'] as const;
 export type BacktestStatus = (typeof BACKTEST_STATUSES)[number];
+
+/** One backtest run as the admin API returns it. */
+export interface BacktestRunDto {
+  id: string;
+  style: string;
+  engineConfigId: string;
+  engineConfigVersion: number;
+  symbolIds: string[];
+  from: string;
+  to: string;
+  status: string;
+  options: unknown;
+  /** `BacktestMetrics` + `bySymbol` once DONE. */
+  metrics: unknown;
+  error: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** One simulated trade of a run; prices as exact decimal strings. */
+export interface BacktestTradeDto {
+  id: string;
+  symbol: string;
+  direction: string;
+  entryTime: string;
+  entry: string;
+  stopLoss: string;
+  takeProfit: string;
+  exitTime: string | null;
+  exitPrice: string | null;
+  resultR: string | null;
+  meta: unknown;
+}

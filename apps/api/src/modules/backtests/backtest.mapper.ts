@@ -1,36 +1,6 @@
 import type { BacktestTrade } from '@app/database';
+import type { BacktestRunDto, BacktestTradeDto } from '@app/shared';
 import type { BacktestRunWithConfig } from './backtests.repository.js';
-
-export interface BacktestRunDto {
-  id: string;
-  style: string;
-  engineConfigId: string;
-  engineConfigVersion: number;
-  symbolIds: string[];
-  from: string;
-  to: string;
-  status: string;
-  options: unknown;
-  metrics: unknown;
-  error: string | null;
-  createdBy: string | null;
-  createdAt: string;
-  finishedAt: string | null;
-}
-
-export interface BacktestTradeDto {
-  id: string;
-  symbol: string;
-  direction: string;
-  entryTime: string;
-  entry: string;
-  stopLoss: string;
-  takeProfit: string;
-  exitTime: string | null;
-  exitPrice: string | null;
-  resultR: string | null;
-  meta: unknown;
-}
 
 /** Rows → API shapes: ISO dates, decimals as exact strings. */
 export class BacktestMapper {

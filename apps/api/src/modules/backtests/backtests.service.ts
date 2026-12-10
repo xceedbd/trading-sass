@@ -12,8 +12,13 @@ import {
   type Logger,
   type Paginated,
 } from '@app/core';
-import type { BacktestCreateDto, BacktestListQuery } from '@app/shared';
-import { BacktestMapper, type BacktestRunDto, type BacktestTradeDto } from './backtest.mapper.js';
+import type {
+  BacktestCreateDto,
+  BacktestListQuery,
+  BacktestRunDto,
+  BacktestTradeDto,
+} from '@app/shared';
+import { BacktestMapper } from './backtest.mapper.js';
 import { BacktestsRepository } from './backtests.repository.js';
 
 /**

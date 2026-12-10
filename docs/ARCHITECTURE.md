@@ -142,6 +142,7 @@ export class SignalService extends BaseService {
 | `trading` | `OrderService`, `RiskManager`, `PositionSizer`, `TradeManager`, `DailyLossGuard` | manual + auto |
 | `notifications` | `NotificationService`, `INotificationChannel` → `TelegramChannel`, `WebPushChannel` | user preferences |
 | `backtests` | `BacktestsService`, `BacktestsRepository`, `BacktestMapper` | admin `POST /admin/backtests` (QUEUED run + job `backtest:<runId>` on queue `backtest` via `IJobQueue`), `GET /admin/backtests`, `/:id`, `/:id/trades`. Worker `BacktestWorker` → `BacktestRunService` loads the engine config version + candles (lookback history ×2), runs `BacktestRunner` per symbol, stores metrics (+ `bySymbol`) and trades; retry clears the earlier attempt, DONE runs are skipped, bad config ⇒ FAILED without retry |
+| `engine-configs` | `EngineConfigsService`, `EngineConfigsRepository`, `EngineConfigMapper` | admin `GET /admin/engine-configs` (?style), `GET /defaults/:style`, `GET /:id`, `POST /` (new version = last + 1, checked with `EngineConfig.parse` from `@app/analysis-engine`, unknown top-level groups refused, stored **resolved** via `EngineConfig.toParams()` so later default changes never alter an old version; versions are never edited), `POST /:id/activate` (only active version of its style; live analysis picks it up on the next candle). Both writes audited (`ENGINE_CONFIG_CREATE` / `ENGINE_CONFIG_ACTIVATE`) |
 | `admin` | `AdminService`, `AdminRepository`, `AdminMapper`; core `IQueueMonitor` (`TOKENS.QueueMonitor`: `BullQueueMonitor` on Redis, `StaticQueueMonitor` without Redis/in tests) | `GET /admin/overview` (users by status, subscriptions by status/plan, MRR = plan price × ACTIVE subs, signals, trades today in UTC, queue counts; Redis trouble ⇒ empty queue list, rest still shown), `GET /admin/users` (q = email/name, status, paginated), `GET /admin/users/:id`, `PUT /admin/users/:id/status` (SUSPENDED revokes every session + turns auto trading off in one transaction with an audit row; ACTIVE restores, or PENDING_VERIFICATION if the email was never verified; not yourself, not admins, not BANNED), `GET /admin/queues/:queue/failed` (no job data). Guards sit on each route because `/admin` is shared with `backtests`. Plans/symbols admin stay in their modules; engine params = F-041 |
 | `audit` | `AuditLogService` | append-only log of sensitive actions |
 
@@ -404,7 +405,7 @@ class composed from detectors + a versioned `EngineConfig`. Rules are in
 - **Routes so far:** `/login`, `/register`, `/verify-email`,
   `/forgot-password`, `/reset-password`, `/pricing`, `/checkout/[code]`,
   `/billing`, `/billing/invoices/[id]` (polls every 10 s until paid),
-  `/admin` (dashboard), `/admin/users`, `/admin/symbols` (`<RequireAuth role="ADMIN">`), `/symbols`, `/signals`,
+  `/admin` (dashboard), `/admin/users`, `/admin/symbols`, `/admin/engine`, `/admin/backtests` (+ `/[id]`) (`<RequireAuth role="ADMIN">`), `/symbols`, `/signals`,
   `/signals/[id]` (trade ticket), `/settings/alerts`, and (F-039)
   `/accounts` (connect, refresh, remove with a second click, auto-trading
   switch with 2FA code + risk terms), `/risk` (today's daily-loss state +

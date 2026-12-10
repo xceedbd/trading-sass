@@ -47,6 +47,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@app/analysis-engine':
+        specifier: workspace:*
+        version: link:../../packages/analysis-engine
       '@app/billing':
         specifier: workspace:*
         version: link:../../packages/billing
