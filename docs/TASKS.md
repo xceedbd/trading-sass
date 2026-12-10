@@ -17,6 +17,27 @@ Template:
 
 ---
 
+## 2026-12-10 · F-042 · Audit log everywhere sensitive + viewer
+- Status: DONE
+- What changed: API module `audit` (`AuditService.record`, `AuditRepository`,
+  `GET /admin/audit-logs`), `RequestContext` middleware (caller IP for
+  services); shared `AUDIT_ACTIONS`, `auditLogQuerySchema`, `AuditLogDto`;
+  audit records added to sign-in, password reset, 2FA on/off, broker
+  connect/remove, risk settings, manual trade placement, kill switch, plan
+  create/update/deactivate, symbol create/update/hide/map save/map remove,
+  invoice mark-paid, backtest start (suspend, engine configs and auto trading
+  already wrote theirs in a transaction); web `/admin/audit` with action and
+  actor filters and a details toggle; CLAUDE.md rule added.
+- Tests: API 6 (admin-only, LOGIN with IP + user agent and no password, risk
+  change filtered by actor id/entity/date, failed write doesn't throw, bad
+  filter 400); E2E 2. Full suite, build and 30 E2E green.
+- Decisions: recording is best-effort (the action already happened; a failed
+  write is logged as an error); failed sign-ins are not audited (rate limiting
+  covers them and they would flood the log); auto-trade worker actions
+  (orders, partial closes) are in `trade_events`, not the audit log.
+- Follow-ups: retention/archiving policy for audit rows (owner/legal).
+- PR / commit: see PR "F-042: Audit log + viewer"
+
 ## 2026-12-10 · F-041 · Engine settings editor + backtest pages
 - Status: DONE
 - What changed: `EngineConfig.toParams()` (+ `EngineParams` type) in

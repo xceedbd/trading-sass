@@ -84,3 +84,62 @@ export type AdminUserStatusDto = z.output<typeof adminUserStatusSchema>;
 export const failedJobsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
+
+/** Every action the audit log records (F-042). */
+export const AUDIT_ACTIONS = [
+  'LOGIN',
+  'PASSWORD_RESET',
+  'TWO_FACTOR_ON',
+  'TWO_FACTOR_OFF',
+  'BROKER_CONNECT',
+  'BROKER_REMOVE',
+  'AUTO_TRADE_ON',
+  'AUTO_TRADE_OFF',
+  'RISK_SETTINGS_UPDATE',
+  'TRADE_PLACE',
+  'USER_SUSPEND',
+  'USER_REACTIVATE',
+  'KILL_SWITCH_ON',
+  'KILL_SWITCH_OFF',
+  'PLAN_CREATE',
+  'PLAN_UPDATE',
+  'PLAN_DEACTIVATE',
+  'SYMBOL_CREATE',
+  'SYMBOL_UPDATE',
+  'SYMBOL_HIDE',
+  'SYMBOL_MAP_SAVE',
+  'SYMBOL_MAP_REMOVE',
+  'INVOICE_MARK_PAID',
+  'ENGINE_CONFIG_CREATE',
+  'ENGINE_CONFIG_ACTIVATE',
+  'BACKTEST_START',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const auditLogQuerySchema = paginationQuerySchema.extend({
+  action: z.enum(AUDIT_ACTIONS).optional(),
+  /** Exact actor id, or part of the actor's email. */
+  actor: z.string().trim().min(1).max(191).optional(),
+  entity: z.string().trim().min(1).max(64).optional(),
+  entityId: z.string().trim().min(1).max(64).optional(),
+  from: z.iso
+    .datetime({ offset: true })
+    .transform((s) => new Date(s))
+    .optional(),
+  to: z.iso
+    .datetime({ offset: true })
+    .transform((s) => new Date(s))
+    .optional(),
+});
+export type AuditLogQuery = z.output<typeof auditLogQuerySchema>;
+
+export interface AuditLogDto {
+  id: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  actor: { id: string; email: string } | null;
+  ip: string | null;
+  meta: unknown;
+  createdAt: string;
+}

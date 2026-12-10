@@ -16,6 +16,7 @@ import type { ClientMeta } from '../../../http/client-meta.js';
 import { ConsentsService } from '../../consents/consents.service.js';
 import { SessionService, type IssuedSession } from './session.service.js';
 import { TwoFactorService } from './two-factor.service.js';
+import { AuditService } from '../../audit/audit.service.js';
 
 /** What the controller sends back: the body, plus the refresh token for the cookie. */
 export interface AuthResult {
@@ -39,6 +40,7 @@ export class AuthService extends BaseService {
     private readonly account: AccountService,
     private readonly twoFactor: TwoFactorService,
     private readonly consents: ConsentsService,
+    private readonly audit: AuditService,
   ) {
     super(logger);
   }
@@ -78,7 +80,16 @@ export class AuthService extends BaseService {
     if (DISABLED_STATUSES.includes(user.status)) throw new AccountDisabledError();
     if (user.twoFactorEnabled) await this.twoFactor.verifyLogin(user, dto.totpCode);
     await this.users.recordLogin(user.id, this.clock.now());
-    return this.issue(user, await this.sessions.start(user.id, meta));
+    const session = await this.sessions.start(user.id, meta);
+    await this.audit.record({
+      actorId: user.id,
+      action: 'LOGIN',
+      entity: 'User',
+      entityId: user.id,
+      ip: meta.ip,
+      meta: { userAgent: meta.userAgent, twoFactor: user.twoFactorEnabled },
+    });
+    return this.issue(user, session);
   }
 
   async refresh(refreshToken: string): Promise<AuthResult> {

@@ -1,5 +1,7 @@
 import type {
   AdminOverviewDto,
+  AuditAction,
+  AuditLogDto,
   AdminUserDto,
   AdminUserStatusDto,
   FailedJobDto,
@@ -15,7 +17,15 @@ export interface AdminUserQuery {
   status?: UserStatus | undefined;
 }
 
-/** Admin dashboard and user management (F-040). */
+export interface AuditQuery {
+  page: number;
+  pageSize: number;
+  action?: AuditAction | undefined;
+  actor?: string | undefined;
+  entity?: string | undefined;
+}
+
+/** Admin dashboard, user management (F-040) and the audit trail (F-042). */
 export class AdminApi extends ApiClient {
   overview(): Promise<AdminOverviewDto> {
     return this.get('/admin/overview');
@@ -35,5 +45,9 @@ export class AdminApi extends ApiClient {
 
   failedJobs(queue: string, limit = 20): Promise<FailedJobDto[]> {
     return this.get(`/admin/queues/${encodeURIComponent(queue)}/failed`, { query: { limit } });
+  }
+
+  auditLogs(query: AuditQuery): Promise<Paginated<AuditLogDto>> {
+    return this.getPage('/admin/audit-logs', { query: { ...query } });
   }
 }

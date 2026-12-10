@@ -18,6 +18,7 @@ import type {
 } from '@app/shared';
 import { SymbolMapper } from './symbol.mapper.js';
 import { SymbolMapsRepository, SymbolsRepository } from './symbols.repository.js';
+import { AuditService } from '../audit/audit.service.js';
 
 const DECIMAL_FIELDS: ReadonlySet<string> = new Set(['pipSize', 'contractSize']);
 
@@ -44,6 +45,7 @@ export class SymbolsService extends BaseService {
     @inject(TOKENS.Logger) logger: Logger,
     private readonly symbols: SymbolsRepository,
     private readonly maps: SymbolMapsRepository,
+    private readonly audit: AuditService,
   ) {
     super(logger);
   }
@@ -70,6 +72,13 @@ export class SymbolsService extends BaseService {
       contractSize: new Prisma.Decimal(dto.contractSize),
     });
     this.logger.info({ actorId, symbolId: symbol.id, name: symbol.name }, 'symbol created');
+    await this.audit.record({
+      actorId: actorId,
+      action: 'SYMBOL_CREATE',
+      entity: 'Symbol',
+      entityId: symbol.id,
+      meta: { name: symbol.name },
+    });
     return SymbolMapper.toDto(symbol);
   }
 
@@ -84,6 +93,13 @@ export class SymbolsService extends BaseService {
     }
     const symbol = await this.symbols.update(id, data);
     this.logger.info({ actorId, symbolId: id, changed: Object.keys(dto) }, 'symbol updated');
+    await this.audit.record({
+      actorId: actorId,
+      action: 'SYMBOL_UPDATE',
+      entity: 'Symbol',
+      entityId: id,
+      meta: { changed: Object.keys(data) },
+    });
     return SymbolMapper.toDto(symbol);
   }
 
@@ -92,6 +108,13 @@ export class SymbolsService extends BaseService {
     await this.symbols.findByIdOrThrow(id);
     const symbol = await this.symbols.update(id, { isActive: false });
     this.logger.info({ actorId, symbolId: id }, 'symbol deactivated');
+    await this.audit.record({
+      actorId: actorId,
+      action: 'SYMBOL_HIDE',
+      entity: 'Symbol',
+      entityId: id,
+      meta: { name: symbol.name },
+    });
     return SymbolMapper.toDto(symbol);
   }
 
@@ -117,6 +140,13 @@ export class SymbolsService extends BaseService {
       { actorId, symbolId, brokerServer: dto.brokerServer, brokerSymbol: dto.brokerSymbol },
       'symbol map saved',
     );
+    await this.audit.record({
+      actorId: actorId,
+      action: 'SYMBOL_MAP_SAVE',
+      entity: 'Symbol',
+      entityId: symbolId,
+      meta: { brokerServer: dto.brokerServer, brokerSymbol: dto.brokerSymbol },
+    });
     return SymbolMapper.mapToDto(map);
   }
 
@@ -125,6 +155,13 @@ export class SymbolsService extends BaseService {
       throw new NotFoundError('Symbol map', mapId);
     }
     this.logger.info({ actorId, symbolId, mapId }, 'symbol map removed');
+    await this.audit.record({
+      actorId: actorId,
+      action: 'SYMBOL_MAP_REMOVE',
+      entity: 'Symbol',
+      entityId: symbolId,
+      meta: { mapId },
+    });
   }
 
   /**

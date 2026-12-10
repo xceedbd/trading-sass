@@ -94,6 +94,9 @@ docs/                   spec, architecture, rules, tracker, task log
     `SecretBox` (resolve it from the container; key = `ENCRYPTION_KEY`).
     Admin-editable settings (`app_settings`) are read only through
     `SettingsService` (typed, zod-checked, with defaults).
+    Sensitive actions (security, money, trading, admin changes) call
+    `AuditService.record(...)` (`modules/audit/audit.service.js`; add the
+    action to shared `AUDIT_ACTIONS`); never put secrets in `meta`.
 14. Frontend: API access only through `ApiClient` subclasses in
     `apps/web/src/lib/api/` (instances in `api` from `@/lib/api`); server
     state via TanStack Query; reusable UI in `packages/ui`; Tailwind only

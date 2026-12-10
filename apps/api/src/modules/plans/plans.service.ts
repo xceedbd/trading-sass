@@ -11,6 +11,7 @@ import { Prisma, type Plan } from '@app/database';
 import type { PlanDto, PlanUpdateDto, PlanUpsertDto } from '@app/shared';
 import { PlanMapper } from './plan.mapper.js';
 import { PlansRepository } from './plans.repository.js';
+import { AuditService } from '../audit/audit.service.js';
 
 /**
  * Subscription plans. Prices and limits are edited by admins (owner rule:
@@ -22,6 +23,7 @@ export class PlansService extends BaseService {
   constructor(
     @inject(TOKENS.Logger) logger: Logger,
     private readonly plans: PlansRepository,
+    private readonly audit: AuditService,
   ) {
     super(logger);
   }
@@ -51,7 +53,15 @@ export class PlansService extends BaseService {
       priceUsd: new Prisma.Decimal(dto.priceUsd),
     });
     this.logger.info({ actorId, planId: plan.id, code: plan.code }, 'plan created');
-    return PlanMapper.toDto(plan);
+    const dtoOut = PlanMapper.toDto(plan);
+    await this.audit.record({
+      actorId,
+      action: 'PLAN_CREATE',
+      entity: 'Plan',
+      entityId: plan.id,
+      meta: { code: plan.code, priceUsd: dtoOut.priceUsd, maxSymbols: plan.maxSymbols },
+    });
+    return dtoOut;
   }
 
   async update(id: string, dto: PlanUpdateDto, actorId: string): Promise<PlanDto> {
@@ -68,6 +78,17 @@ export class PlansService extends BaseService {
       { actorId, planId: id, changed: Object.keys(dto), oldPrice: before.priceUsd.toFixed(2) },
       'plan updated',
     );
+    await this.audit.record({
+      actorId,
+      action: 'PLAN_UPDATE',
+      entity: 'Plan',
+      entityId: id,
+      meta: {
+        changed: Object.keys(dto).filter((k) => dto[k as keyof PlanUpdateDto] !== undefined),
+        oldPriceUsd: before.priceUsd.toFixed(2),
+        newPriceUsd: plan.priceUsd.toFixed(2),
+      },
+    });
     return PlanMapper.toDto(plan);
   }
 
@@ -76,6 +97,13 @@ export class PlansService extends BaseService {
     await this.plans.findByIdOrThrow(id);
     const plan = await this.plans.update(id, { isActive: false });
     this.logger.info({ actorId, planId: id }, 'plan deactivated');
+    await this.audit.record({
+      actorId,
+      action: 'PLAN_DEACTIVATE',
+      entity: 'Plan',
+      entityId: id,
+      meta: { code: plan.code },
+    });
     return PlanMapper.toDto(plan);
   }
 }

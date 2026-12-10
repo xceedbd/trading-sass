@@ -6,9 +6,16 @@ import type {
   RiskOverviewDto,
   RiskSettingsDto,
 } from '@app/shared';
-import { DailyLossGuard, KillSwitch, RiskSettingsService, TradingRepository } from '@app/trading';
+import {
+  DailyLossGuard,
+  KILL_SWITCH_KEY,
+  KillSwitch,
+  RiskSettingsService,
+  TradingRepository,
+} from '@app/trading';
 import { API_TOKENS } from '../../bootstrap/tokens.js';
 import type { ApiConfig } from '../../config/api-env.js';
+import { AuditService } from '../audit/audit.service.js';
 
 /** Customer risk settings + today's loss state, and the admin kill switch (F-035). */
 @injectable()
@@ -22,6 +29,7 @@ export class RiskService extends BaseService {
     @inject(TOKENS.Clock) clock: IClock,
     @inject(TOKENS.Config) config: ApiConfig,
     @inject(API_TOKENS.Prisma) prisma: PrismaClient,
+    private readonly audit: AuditService,
   ) {
     super(logger);
     const repo = new TradingRepository(prisma);
@@ -41,14 +49,30 @@ export class RiskService extends BaseService {
 
   async saveSettings(userId: string, dto: RiskSettingsDto): Promise<RiskOverviewDto> {
     await this.settings.save(userId, dto);
-    return this.overview(userId);
+    const overview = await this.overview(userId);
+    await this.audit.record({
+      actorId: userId,
+      action: 'RISK_SETTINGS_UPDATE',
+      entity: 'RiskSettings',
+      entityId: userId,
+      meta: { ...overview.settings },
+    });
+    return overview;
   }
 
   killSwitchState(): Promise<KillSwitchDto> {
     return this.killSwitch.state();
   }
 
-  setKillSwitch(adminId: string, dto: KillSwitchUpdateDto): Promise<KillSwitchDto> {
-    return this.killSwitch.set(dto.halted, dto.reason ?? null, adminId);
+  async setKillSwitch(adminId: string, dto: KillSwitchUpdateDto): Promise<KillSwitchDto> {
+    const state = await this.killSwitch.set(dto.halted, dto.reason ?? null, adminId);
+    await this.audit.record({
+      actorId: adminId,
+      action: dto.halted ? 'KILL_SWITCH_ON' : 'KILL_SWITCH_OFF',
+      entity: 'AppSetting',
+      entityId: KILL_SWITCH_KEY,
+      meta: { reason: dto.reason ?? null },
+    });
+    return state;
   }
 }

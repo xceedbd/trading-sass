@@ -5,6 +5,8 @@ import type { Express } from 'express';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AuditRepository } from '../../audit/audit.repository.js';
+import { AuditService } from '../../audit/audit.service.js';
 import { buildTestApp } from '../../../__tests__/test-app.js';
 import { SymbolMapsRepository, SymbolsRepository } from '../symbols.repository.js';
 import { SymbolsService } from '../symbols.service.js';
@@ -189,6 +191,7 @@ describe.runIf(Boolean(dbUrl))('symbols with MySQL', () => {
       LoggerFactory.silent(),
       new SymbolsRepository(prisma),
       new SymbolMapsRepository(prisma),
+      new AuditService(LoggerFactory.silent(), new AuditRepository(prisma)),
     );
     const mapped = await service.specFor(id, 'Broker-Live');
     expect(mapped).toMatchObject({ brokerSymbol: 'EURUSD.pro', mapped: true });

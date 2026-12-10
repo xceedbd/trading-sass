@@ -25,6 +25,7 @@ import { EligibilityService } from '../consents/index.js';
 import { PlansService } from '../plans/index.js';
 import { PaymentsUnavailableError, PlanChangeNotSupportedError } from './billing.errors.js';
 import { BillingMapper } from './billing.mapper.js';
+import { AuditService } from '../audit/audit.service.js';
 
 /** Resolves the optional payment gateway (absent until the NOWPayments keys are set). */
 export const optionalGateway = (container: DependencyContainer): IPaymentGateway | null =>
@@ -56,6 +57,7 @@ export class BillingService extends BaseService {
     @inject(BILLING_TOKENS.Gateway) optional: OptionalGateway,
     private readonly plans: PlansService,
     private readonly eligibility: EligibilityService,
+    private readonly audit: AuditService,
   ) {
     super(logger);
     this.gateway = optional.gateway;
@@ -131,9 +133,14 @@ export class BillingService extends BaseService {
   async markPaid(invoiceId: string, actorId: string): Promise<MarkPaidResult> {
     await this.invoices.findByIdOrThrow(invoiceId);
     const sub = await this.processor.markPaidManually(invoiceId, this.clock.now(), actorId);
-    return {
-      invoice: BillingMapper.invoice(await this.invoices.findByIdOrThrow(invoiceId)),
-      activated: sub !== null,
-    };
+    const invoice = BillingMapper.invoice(await this.invoices.findByIdOrThrow(invoiceId));
+    await this.audit.record({
+      actorId,
+      action: 'INVOICE_MARK_PAID',
+      entity: 'Invoice',
+      entityId: invoiceId,
+      meta: { amountUsd: invoice.amountUsd, status: invoice.status, activated: sub !== null },
+    });
+    return { invoice, activated: sub !== null };
   }
 }

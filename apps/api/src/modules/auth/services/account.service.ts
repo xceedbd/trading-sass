@@ -19,6 +19,7 @@ import { AuthUserMapper } from './auth-user.mapper.js';
 import { PasswordHasher } from './password-hasher.js';
 import { SecureTokens } from './secure-tokens.js';
 import { SessionService } from './session.service.js';
+import { AuditService } from '../../audit/audit.service.js';
 
 const VERIFY_TTL_HOURS = 24;
 const RESET_TTL_MINUTES = 60;
@@ -38,6 +39,7 @@ export class AccountService extends BaseService {
     private readonly tokens: SecureTokens,
     private readonly hasher: PasswordHasher,
     private readonly sessions: SessionService,
+    private readonly audit: AuditService,
   ) {
     super(logger);
     this.webBaseUrl = config.get('WEB_BASE_URL').replace(/\/$/, '');
@@ -80,6 +82,13 @@ export class AccountService extends BaseService {
     await this.users.markEmailVerified(row.userId, this.clock.now());
     const revoked = await this.sessions.revokeAll(row.userId);
     this.logger.info({ userId: row.userId, revokedSessions: revoked }, 'password reset');
+    await this.audit.record({
+      actorId: row.userId,
+      action: 'PASSWORD_RESET',
+      entity: 'User',
+      entityId: row.userId,
+      meta: { revokedSessions: revoked },
+    });
   }
 
   /** Creates a token (voiding older ones of the same type) and returns the raw value. */
