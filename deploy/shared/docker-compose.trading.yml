@@ -2,7 +2,10 @@
 # (next to hr-backend, hisab-api, ... and the `db` MySQL service). See
 # docs/DEPLOYMENT.md "Variant: shared compose file + HestiaCP".
 #
-# - Images: Docker Hub user `coderpappu`, built by the release workflow.
+# - Images: private on GitHub's registry (ghcr.io/xceedbd), built by the
+#   release workflow on every push to main. The server logs in once with
+#   `docker login ghcr.io`. To use Docker Hub instead, set the DOCKERHUB_*
+#   secrets in GitHub and change the image names to <dockerhub user>/trading-sass-*.
 # - Settings: ./trading.env next to docker-compose.yml (create it with
 #   deploy/setup-env.sh; DATABASE_URL points at the `db` service).
 # - Ports 5180 (web) and 5181 (api) must be free on the host:
@@ -10,7 +13,7 @@
 #   and in the HestiaCP templates.
 
 trading-web:
-  image: coderpappu/trading-sass-web:latest
+  image: ghcr.io/xceedbd/trading-sass-web:latest
   container_name: trading-web
   restart: always
   init: true
@@ -22,7 +25,7 @@ trading-web:
     - trading-api
 
 trading-api:
-  image: coderpappu/trading-sass-api:latest
+  image: ghcr.io/xceedbd/trading-sass-api:latest
   container_name: trading-api
   restart: always
   init: true
@@ -35,7 +38,7 @@ trading-api:
     - trading-redis
 
 trading-worker:
-  image: coderpappu/trading-sass-worker:latest
+  image: ghcr.io/xceedbd/trading-sass-worker:latest
   container_name: trading-worker
   restart: always
   init: true
@@ -48,7 +51,7 @@ trading-worker:
 
 # One-off migrations: `docker compose run --rm trading-migrate`
 trading-migrate:
-  image: coderpappu/trading-sass-migrate:latest
+  image: ghcr.io/xceedbd/trading-sass-migrate:latest
   restart: 'no'
   env_file:
     - ./trading.env

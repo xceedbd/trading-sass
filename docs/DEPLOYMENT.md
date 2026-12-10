@@ -87,7 +87,7 @@ images to Docker Hub and deploys over SSH. Trading SaaS joins that setup:
    Docker Hub and runs on the server: pull the trading-* services, run
    migrations, `up -d` them. Other apps in the file are not touched.
 2. **Compose:** paste `deploy/shared/docker-compose.trading.yml` under
-   `services:` in the shared file (images `coderpappu/trading-sass-*`, env
+   `services:` in the shared file (images `ghcr.io/xceedbd/trading-sass-*`, private; env
    `./trading.env`; it adds `trading-web` on 127.0.0.1:5180, `trading-api` on
    127.0.0.1:5181, `trading-worker`, `trading-migrate` and its own
    password-protected `trading-redis` with data in `./trading_redis`).
