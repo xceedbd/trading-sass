@@ -10,6 +10,7 @@ import {
   type DependencyContainer,
   BullJobQueue,
   BullQueueMonitor,
+  MonitorStore,
   StaticQueueMonitor,
   type IQueueMonitor,
   NoJobQueue,
@@ -44,6 +45,8 @@ export interface ApiContainerDeps {
   jobQueue?: IJobQueue;
   /** Defaults to BullMQ on `redis`; without Redis the dashboard shows empty queues. */
   queueMonitor?: IQueueMonitor;
+  /** Defaults to Redis when present; `null` = no monitoring data. */
+  monitorStore?: MonitorStore | null;
   /** Test seam for the Telegram Bot API (used when TELEGRAM_BOT_TOKEN is set). */
   telegramFetch?: typeof fetch;
   /** Defaults to MetaApi when METAAPI_TOKEN is set; `null` turns broker connections off. */
@@ -86,6 +89,14 @@ export class ApiContainer {
       deps.queueMonitor ??
         (deps.redis === undefined ? new StaticQueueMonitor() : new BullQueueMonitor(deps.redis)),
     );
+    container.registerInstance(API_TOKENS.Monitor, {
+      store:
+        deps.monitorStore !== undefined
+          ? deps.monitorStore
+          : deps.redis === undefined
+            ? null
+            : new MonitorStore(deps.redis),
+    });
 
     const botToken = config.get('TELEGRAM_BOT_TOKEN');
     container.registerInstance(API_TOKENS.Telegram, {

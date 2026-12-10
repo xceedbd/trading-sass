@@ -10,6 +10,9 @@ test('admins see the dashboard and failed jobs', async ({ page }) => {
   await expect(page.getByText('1 order failed or were rejected today.')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Pro' })).toBeVisible();
 
+  await expect(page.getByTestId('system-status')).toHaveText('Failing');
+  await expect(page.getByTestId('check-feed')).toContainText('No new candles for XAUUSD');
+
   await page.getByTestId('queue-execution').getByRole('button', { name: '1 failed' }).click();
   await expect(page.getByText('Broker timeout')).toBeVisible();
 });

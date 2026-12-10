@@ -70,4 +70,20 @@ describe('NotificationPolicy', () => {
       'WEB_PUSH',
     ]);
   });
+
+  it('system alerts go out even at night and with every event switched off', () => {
+    const prefs = {
+      ...DEFAULT_PREFERENCES,
+      quietHours: quiet,
+      onNewSignal: false,
+      onTradeOpened: false,
+      onTradeClosed: false,
+      onRiskHalt: false,
+      onBilling: false,
+    };
+    expect(NotificationPolicy.decide('SYSTEM_ALERT', prefs, reach, NIGHT_DHAKA)).toEqual({
+      channels: ['TELEGRAM', 'WEB_PUSH'],
+      muted: null,
+    });
+  });
 });

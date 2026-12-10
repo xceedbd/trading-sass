@@ -10,6 +10,7 @@ export const registerAdminDocs = (docs: ApiDocs): void => {
     active: z.number().int(),
     delayed: z.number().int(),
     failed: z.number().int(),
+    oldestWaitingMs: z.number().int().nullable(),
   });
   const overview = z
     .object({

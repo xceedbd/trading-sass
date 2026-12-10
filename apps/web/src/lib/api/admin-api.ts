@@ -6,6 +6,7 @@ import type {
   AdminUserStatusDto,
   FailedJobDto,
   Paginated,
+  SystemStatusDto,
   UserStatus,
 } from '@app/shared';
 import { ApiClient } from './api-client';
@@ -49,5 +50,10 @@ export class AdminApi extends ApiClient {
 
   auditLogs(query: AuditQuery): Promise<Paginated<AuditLogDto>> {
     return this.getPage('/admin/audit-logs', { query: { ...query } });
+  }
+
+  /** Worker heartbeat, queue backlog, data feed and failed orders (F-043). */
+  systemStatus(): Promise<SystemStatusDto> {
+    return this.get('/monitoring/status');
   }
 }
