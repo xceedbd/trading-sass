@@ -11,6 +11,7 @@ export const TOKENS = {
   NotificationChannels: Symbol.for('app.NotificationChannels'),
   Mailer: Symbol.for('app.Mailer'),
   JobQueue: Symbol.for('app.JobQueue'),
+  QueueMonitor: Symbol.for('app.QueueMonitor'),
 } as const;
 
 export type Token = (typeof TOKENS)[keyof typeof TOKENS];

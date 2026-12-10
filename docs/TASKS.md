@@ -17,6 +17,29 @@ Template:
 
 ---
 
+## 2026-12-10 · F-040 · Admin dashboard + user management
+- Status: DONE
+- What changed: core `IQueueMonitor` (`BullQueueMonitor`, `StaticQueueMonitor`,
+  `TOKENS.QueueMonitor`); shared admin DTOs/schemas; API module `admin`
+  (`/admin/overview`, `/admin/users`, `/admin/users/:id`,
+  `PUT /admin/users/:id/status`, `/admin/queues/:queue/failed`);
+  `buildTestApp({ queueMonitor })`; web `AdminApi`, pages `/admin`
+  (dashboard) and `/admin/users` (search, suspend/reactivate with reason),
+  `AdminNav` on the admin pages, header "Admin" now opens `/admin`.
+- Tests: API 8 (admin-only, overview MRR, search/detail, suspend revokes
+  sessions + stops auto trading + audit row + idempotent, reactivate, not self
+  or another admin, failed jobs, `/admin/backtests` still reachable); E2E 3
+  (dashboard + failed jobs, suspend/reactivate, customer refused). Full suite,
+  build and 26 E2E green.
+- Decisions: MRR counts ACTIVE subscriptions only (TRIAL/GRACE excluded);
+  "today" is the UTC day; suspending does not close open positions (they stay
+  with the broker, the trade manager keeps syncing them); an already-issued
+  access token works until it expires (≤ JWT_ACCESS_TTL) but refresh and login
+  are refused; failed-job listings never include job data.
+- Follow-ups: audit log viewer and BANNED/delete flows not built (no tracker
+  row asked for them); engine config editor + backtest UI is F-041.
+- PR / commit: see PR "F-040: Admin dashboard"
+
 ## 2026-12-09 · F-039b · Web: security settings (2FA)
 - Status: DONE
 - What changed: `AuthApi` `setupTwoFactor`, `enableTwoFactor`,
